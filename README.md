@@ -2,6 +2,10 @@
 
 Two projects, both set up from your PC.
 
+**Already on your GitHub (private):**
+- TV app, built and ready to download: https://github.com/Alotananah2/glass-tv/releases/tag/latest → `GlassTV.apk`
+- PC dashboard: https://github.com/Alotananah2/home-hub → green **Code** button → **Download ZIP**
+
 ```
 HomeHub/
 ├─ tv-launcher/   → "Glass TV": a new home screen for your TCL TV (Android app)
@@ -26,7 +30,7 @@ HomeHub/
 
 ### Install
 1. Install **Python** from the Microsoft Store (search "Python 3.12"). Free.
-2. Put the `home-hub` folder somewhere it can stay, e.g. `C:\HomeHub\home-hub`.
+2. Download Home Hub (link at the top), unzip it somewhere it can stay, e.g. `C:\HomeHub\home-hub`.
 3. Double-click **start.bat**.
 4. Windows Firewall will ask: tick **Private networks**, then **Allow**. (The TV needs this to connect.)
 5. Open `http://localhost:8765`. The first scan takes about 30 seconds.
@@ -38,6 +42,9 @@ HomeHub/
 - **Your apartment layout**: on the Digital twin page, click *Edit floor plan*. Rooms are rectangles in metres. The starting layout is a guess: change the names and sizes to match your home.
 - **Place a device exactly**: select it, click *Place on map*, then click the spot in the 3D house.
 - **TV wallpaper from your PC**: put a photo named `wallpaper.jpg` in `home-hub\data\`.
+
+### If your PC feels slow
+In `config.json`: raise `"full_sweep_every_minutes"` (how often all 254 addresses are checked; known devices are still checked every minute) or lower `"ping_workers"`.
 
 ### Turning on the AI (free, no card)
 Open `config.json` (it appears after the first run). Under `"ai"`, choose one:
@@ -65,13 +72,9 @@ On your Fedora machine: `pip install psutil`, then `python agent.py http://<hub 
 - Settings: favourites, 24-hour time, seconds, motion, screensaver timer, 4 wallpapers (or your own photo from the PC), Home Hub address
 - Shows the Home Hub summary at the top right, and can open the whole dashboard on the TV
 
-### Step A — build the APK (GitHub does it for you, free)
-1. On github.com create a new repository, e.g. `glass-tv` (private is fine).
-2. Upload **everything inside** `tv-launcher` (including the hidden `.github` folder).
-   The easiest way is GitHub Desktop, or the website's "uploading an existing file" link with the folder dragged in.
-   Check that `.github/workflows/build.yml` shows up in the repository.
-3. Open the **Actions** tab. "Build Glass TV APK" runs by itself and takes about 4 minutes.
-4. Open the finished run, scroll to **Artifacts**, and download **GlassTV-apk**. Unzip it to get `GlassTV.apk`.
+### Step A — get the APK
+It's already built. Download `GlassTV.apk` from https://github.com/Alotananah2/glass-tv/releases/tag/latest
+(Every time the `glass-tv` repo changes, GitHub Actions builds a new APK and replaces it there by itself.)
 
 ### Step B — install on the TV from your PC
 1. On the TV: **Settings → System → About**, then press OK on **Build** 7 times. Developer mode is now on.
