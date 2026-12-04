@@ -50,6 +50,8 @@
   .tile img.icon{width:84px;height:84px;object-fit:contain;filter:drop-shadow(0 4px 10px rgba(0,0,0,.25))}
   .tile .lbl{position:absolute;bottom:10px;left:0;right:0;text-align:center;font-size:20px;font-weight:500;text-shadow:0 1px 6px rgba(0,0,0,.5)}
   .tile.hasbanner .lbl{display:none}
+  .ph{width:84px;height:84px;border-radius:22px;background:rgba(255,255,255,.28);display:flex;align-items:center;justify-content:center;font-size:44px;font-weight:600;margin-bottom:26px}
+  .ph.sm{width:44px;height:44px;border-radius:10px;font-size:22px;margin:0}
   .tile.icononly img.icon{margin-bottom:26px}
   #applabel{position:absolute;top:760px;left:0;right:0;text-align:center;font-size:26px;font-weight:500;opacity:0;transition:opacity .2s;text-shadow:0 2px 12px rgba(0,0,0,.4)}
   #quick{position:absolute;left:0;right:0;top:830px;display:flex;justify-content:center;gap:22px}
@@ -147,12 +149,12 @@
 <script>
 /* ---------- Bridge (falls back to a fake one so you can test in a PC browser) ---------- */
 const TV = window.Android || {
-  getApps(){
-    const n=["YouTube","Netflix","Disney+","Prime Video","Shahid","Spotify","Plex","VLC","Chrome","Play Store","TCL Channel","File Manager","Kodi","Twitch","OSN+","Apple TV"];
-    const c=["#ff2d2d","#e50914","#1a3fbd","#00a8e1","#14b88f","#1db954","#e5a00d","#ff8800","#4285f4","#01875f","#c8102e","#607d8b","#17b2e7","#9146ff","#222","#111"];
-    return JSON.stringify(n.map((l,i)=>({pkg:"demo."+l.replace(/\W/g,'').toLowerCase(),label:l,tv:true,banner:"",
-      icon:"data:image/svg+xml,"+encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='${c[i]}'/><text x='50' y='64' font-size='42' text-anchor='middle' fill='white' font-family='Arial' font-weight='bold'>${l[0]}</text></svg>`)})));
-  },
+  _n:["YouTube","Netflix","Disney+","Prime Video","Shahid","Spotify","Plex","VLC","Chrome","Play Store","TCL Channel","File Manager","Kodi","Twitch","OSN+","Apple TV"],
+  _c:["#ff2d2d","#e50914","#1a3fbd","#00a8e1","#14b88f","#1db954","#e5a00d","#ff8800","#4285f4","#01875f","#c8102e","#607d8b","#17b2e7","#9146ff","#222","#111"],
+  getApps(){return JSON.stringify(this._n.map(l=>({pkg:"demo."+l.replace(/\W/g,'').toLowerCase(),label:l,tv:true})))},
+  getIcon(pkg){const i=this._n.findIndex(l=>"demo."+l.replace(/\W/g,'').toLowerCase()===pkg);if(i<0)return"";const l=this._n[i];
+    return "I"+"data:image/svg+xml,"+encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='${this._c[i]}'/><text x='50' y='64' font-size='42' text-anchor='middle' fill='white' font-family='Arial' font-weight='bold'>${l[0]}</text></svg>`)},
+  diag(){return "Browser preview"},
   launch(p){toast("Would open "+p)}, openTvSettings(){toast("Would open TV settings")}, openWifiSettings(){toast("Would open Wi-Fi settings")},
   openAppInfo(p){toast("App info "+p)}, openUrl(u){toast(u)}, deviceInfo(){return "Browser preview"}, reload(){location.reload()}
 };
@@ -219,10 +221,14 @@ function applyWall(){
 /* ---------- apps ---------- */
 let APPS=[];
 const KNOWN=["youtube","netflix","disney","amazon","prime","hbo","max","shahid","osn","spotify","dazn","twitch","plex","kodi","vlc","chrome","browser"];
+let appsError="";
 function loadApps(){
-  try{APPS=JSON.parse(TV.getApps())}catch(e){APPS=[]}
+  appsError="";
+  try{APPS=JSON.parse(TV.getApps())}catch(e){APPS=[];appsError=String(e)}
+  if(!Array.isArray(APPS))APPS=[];
   APPS.sort((a,b)=>a.label.localeCompare(b.label));
-  if(!S.favs.length){
+  if(APPS.length)S.favs=S.favs.filter(p=>APPS.some(a=>a.pkg===p));
+  if(!S.favs.length&&APPS.length){
     const picks=[];
     for(const k of KNOWN){const a=APPS.find(x=>(x.label+x.pkg).toLowerCase().includes(k)&&!picks.includes(x.pkg));if(a)picks.push(a.pkg);if(picks.length>=6)break}
     for(const a of APPS){if(picks.length>=6)break;if(!picks.includes(a.pkg))picks.push(a.pkg)}
@@ -230,12 +236,35 @@ function loadApps(){
   }
 }
 const app=p=>APPS.find(a=>a.pkg===p);
+const PIC={};  // pkg -> "B<data url>" (wide banner) or "I<data url>" (icon)
+function tileInner(a){
+  const p=PIC[a.pkg];
+  if(p&&p[0]==="B")return `<img class="banner" src="${p.slice(1)}"><div class="lbl">${a.label}</div>`;
+  if(p&&p[0]==="I")return `<img class="icon" src="${p.slice(1)}"><div class="lbl">${a.label}</div>`;
+  return `<div class="ph">${(a.label||"?").trim()[0]||"?"}</div><div class="lbl">${a.label}</div>`;
+}
 function tileHTML(a){
   if(!a)return"";
-  const hasB=!!a.banner;
-  return `<div class="tile glass f ${hasB?"hasbanner":"icononly"}" data-pkg="${a.pkg}" data-label="${a.label.replace(/"/g,"&quot;")}">
-    ${hasB?`<img class="banner" src="${a.banner}">`:`<img class="icon" src="${a.icon}">`}<div class="lbl">${a.label}</div></div>`;
+  const p=PIC[a.pkg]||"";
+  return `<div class="tile glass f ${p[0]==="B"?"hasbanner":"icononly"}" data-pkg="${a.pkg}" data-label="${a.label.replace(/"/g,"&quot;")}">${tileInner(a)}</div>`;
 }
+// Ask Android for pictures one at a time so the screen never freezes.
+let picQueue=[],picBusy=false;
+function fillPics(){
+  document.querySelectorAll(".tile[data-pkg]").forEach(t=>{if(!(t.dataset.pkg in PIC)&&!picQueue.includes(t.dataset.pkg))picQueue.push(t.dataset.pkg)});
+  if(!picBusy)nextPic();
+}
+function nextPic(){
+  const pkg=picQueue.shift();
+  if(!pkg){picBusy=false;return}
+  picBusy=true;
+  let v="";try{v=TV.getIcon?TV.getIcon(pkg):""}catch(e){v=""}
+  PIC[pkg]=v||"-";
+  const a=app(pkg);
+  if(a)document.querySelectorAll(`.tile[data-pkg="${CSS.escape(pkg)}"]`).forEach(t=>{t.innerHTML=tileInner(a);t.classList.toggle("hasbanner",v[0]==="B");t.classList.toggle("icononly",v[0]!=="B")});
+  setTimeout(nextPic,15);
+}
+function fav(p){return document.querySelector(`.fav[data-p="${CSS.escape(p)}"] img`)}
 const ICONS={
   apps:'<rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>',
   wifi:'<path d="M2 9a15 15 0 0 1 20 0"/><path d="M5 12.5a10 10 0 0 1 14 0"/><path d="M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19.5" r=".8"/>',
@@ -253,10 +282,15 @@ const QUICK=[
   {id:"tvset",label:"TV settings",ic:"tv",go:()=>TV.openTvSettings()}
 ];
 function renderHome(){
-  document.getElementById("apps").innerHTML=S.favs.map(p=>tileHTML(app(p))).join("");
+  const row=document.getElementById("apps");
+  if(!APPS.length){
+    let why="";try{why=TV.diag?TV.diag():""}catch(e){}
+    row.innerHTML=`<div class="glass" style="padding:22px 34px;border-radius:26px;font-size:24px;text-align:center;max-width:1200px">No apps found yet<div style="font-size:18px;opacity:.75;margin-top:8px">${why}${appsError?" · "+appsError:""}</div></div>`;
+  }else row.innerHTML=S.favs.map(p=>tileHTML(app(p))).join("");
+  setTimeout(fillPics,50);
   document.getElementById("quick").innerHTML=QUICK.map(q=>`<div class="qb glass f" data-q="${q.id}"><svg viewBox="0 0 24 24">${ICONS[q.ic]}</svg>${q.label}</div>`).join("");
 }
-function renderAll(){document.getElementById("grid").innerHTML=APPS.map(tileHTML).join("")}
+function renderAll(){document.getElementById("grid").innerHTML=APPS.map(tileHTML).join("");fillPics()}
 
 /* ---------- clock ---------- */
 const pad=n=>String(n).padStart(2,"0");
@@ -389,7 +423,7 @@ function renderPanel(){
   const p=document.getElementById("panel");let h="";
   if(navSel==="fav"){
     h=`<h2>FAVOURITES ON THE HOME SCREEN</h2><div class="d" style="font-size:18px;opacity:.6;margin-bottom:18px">Press OK to add or remove. Order follows the order you pick them.</div><div class="favgrid">`+
-      APPS.map(a=>`<div class="fav f ${S.favs.includes(a.pkg)?"on":""}" data-act="fav" data-p="${a.pkg}"><img src="${a.icon}"><span>${a.label}</span><span class="star">★</span></div>`).join("")+`</div>`;
+      APPS.map(a=>{const p=PIC[a.pkg]||"";return `<div class="fav f ${S.favs.includes(a.pkg)?"on":""}" data-act="fav" data-p="${a.pkg}">${p[0]==="I"?`<img src="${p.slice(1)}">`:`<div class="ph sm">${(a.label||"?")[0]}</div>`}<span>${a.label}</span><span class="star">★</span></div>`}).join("")+`</div>`;
   }else if(navSel==="ui"){
     h=`<h2>INTERFACE</h2>`+tog("showDate","Show date","Above the clock")+tog("h24","24-hour time")+tog("seconds","Show seconds")+tog("blurOnMenus","Blur wallpaper behind menus");
   }else if(navSel==="motion"){
@@ -405,7 +439,7 @@ function renderPanel(){
     h=`<h2>HOME HUB</h2>`+pick("hubUrl","PC address",S.hubUrl||"Not set","e.g. http://192.168.3.20:8780 — shown in the Home Hub window on your PC")+
       `<div class="row f" data-act="hubTest"><div><div class="t">Test connection</div><div class="d">${hubInfo||"—"}</div></div><div class="v">›</div></div>`;
   }else{
-    h=`<h2>ABOUT</h2><div class="row"><div class="t">Glass TV</div><div class="v">1.0</div></div><div class="row"><div class="t">Device</div><div class="v">${TV.deviceInfo()}</div></div>`+
+    h=`<h2>ABOUT</h2><div class="row"><div class="t">Glass TV</div><div class="v">1.1</div></div><div class="row"><div class="t">Device</div><div class="v">${TV.deviceInfo()}</div></div><div class="row"><div class="t">Apps</div><div class="v" style="font-size:18px">${TV.diag?TV.diag():""}</div></div>`+
       `<div class="row f" data-act="reload"><div class="t">Reload launcher</div><div class="v">›</div></div>`+
       `<div class="row f" data-act="reset"><div><div class="t">Restore Home</div><div class="d">Reset every setting to default</div></div><div class="v">›</div></div>`;
   }

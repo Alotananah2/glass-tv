@@ -44,6 +44,8 @@ public class MainActivity extends Activity {
 
     private WebView web;
     private final Map<String, String> iconCache = new HashMap<>();
+    private volatile String lastError = "";
+    private volatile int lastTv = -1, lastPhone = -1;
 
     private final BroadcastReceiver pkgReceiver = new BroadcastReceiver() {
         @Override public void onReceive(Context c, Intent i) {
@@ -142,8 +144,8 @@ public class MainActivity extends Activity {
                 d.draw(c);
             }
             ByteArrayOutputStream out = new ByteArrayOutputStream();
-            bmp.compress(Bitmap.CompressFormat.PNG, 100, out);
-            return "data:image/png;base64," + Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP);
+            bmp.compress(Bitmap.CompressFormat.WEBP, 90, out);
+            return "data:image/webp;base64," + Base64.encodeToString(out.toByteArray(), Base64.NO_WRAP);
         } catch (Exception e) {
             return "";
         }
@@ -162,42 +164,63 @@ public class MainActivity extends Activity {
 
     public class Bridge {
 
-        /** JSON list of every app you can open: [{pkg,label,banner,icon,tv}] */
+        /** Light JSON list of every app you can open: [{pkg,label,tv}] (pictures come from getIcon) */
         @JavascriptInterface
         public String getApps() {
-            PackageManager pm = getPackageManager();
             JSONArray arr = new JSONArray();
-            Set<String> seen = new HashSet<>();
-            String[] cats = {Intent.CATEGORY_LEANBACK_LAUNCHER, Intent.CATEGORY_LAUNCHER};
-            for (String cat : cats) {
-                Intent q = new Intent(Intent.ACTION_MAIN).addCategory(cat);
-                List<ResolveInfo> list = pm.queryIntentActivities(q, 0);
-                for (ResolveInfo r : list) {
-                    String pkg = r.activityInfo.packageName;
-                    if (pkg.equals(getPackageName()) || seen.contains(pkg)) continue;
-                    seen.add(pkg);
-                    try {
+            try {
+                PackageManager pm = getPackageManager();
+                Set<String> seen = new HashSet<>();
+                String[] cats = {Intent.CATEGORY_LEANBACK_LAUNCHER, Intent.CATEGORY_LAUNCHER};
+                for (String cat : cats) {
+                    Intent q = new Intent(Intent.ACTION_MAIN).addCategory(cat);
+                    List<ResolveInfo> list = pm.queryIntentActivities(q, 0);
+                    if (cat.equals(Intent.CATEGORY_LEANBACK_LAUNCHER)) lastTv = list.size(); else lastPhone = list.size();
+                    for (ResolveInfo r : list) {
+                        String pkg = r.activityInfo.packageName;
+                        if (pkg.equals(getPackageName()) || seen.contains(pkg)) continue;
+                        seen.add(pkg);
                         JSONObject o = new JSONObject();
                         o.put("pkg", pkg);
-                        o.put("label", r.loadLabel(pm).toString());
+                        o.put("label", String.valueOf(r.loadLabel(pm)));
                         o.put("tv", cat.equals(Intent.CATEGORY_LEANBACK_LAUNCHER));
-                        String bKey = pkg + "#b", iKey = pkg + "#i";
-                        if (!iconCache.containsKey(bKey)) {
-                            Drawable banner = r.activityInfo.loadBanner(pm);
-                            if (banner == null) {
-                                ApplicationInfo ai = r.activityInfo.applicationInfo;
-                                banner = ai.loadBanner(pm);
-                            }
-                            iconCache.put(bKey, banner != null ? drawableToBase64(banner, 320, 180) : "");
-                            iconCache.put(iKey, drawableToBase64(r.loadIcon(pm), 128, 128));
-                        }
-                        o.put("banner", iconCache.get(bKey));
-                        o.put("icon", iconCache.get(iKey));
                         arr.put(o);
-                    } catch (Exception ignored) {}
+                    }
                 }
+                lastError = "";
+            } catch (Throwable t) {
+                lastError = t.toString();
             }
             return arr.toString();
+        }
+
+        /** One app's picture as a data: URL. Banner (wide TV picture) if it has one, else its icon. */
+        @JavascriptInterface
+        public String getIcon(String pkg) {
+            if (iconCache.containsKey(pkg)) return iconCache.get(pkg);
+            String out = "";
+            try {
+                PackageManager pm = getPackageManager();
+                ApplicationInfo ai = pm.getApplicationInfo(pkg, 0);
+                Drawable banner = null;
+                Intent li = pm.getLeanbackLaunchIntentForPackage(pkg);
+                if (li != null) {
+                    try { banner = pm.getActivityBanner(li); } catch (Throwable ignored) {}
+                }
+                if (banner == null) banner = ai.loadBanner(pm);
+                if (banner != null) out = "B" + drawableToBase64(banner, 320, 180);
+                else out = "I" + drawableToBase64(pm.getApplicationIcon(ai), 128, 128);
+            } catch (Throwable t) {
+                out = "";
+            }
+            iconCache.put(pkg, out);
+            return out;
+        }
+
+        @JavascriptInterface
+        public String diag() {
+            return "Android " + Build.VERSION.RELEASE + " (SDK " + Build.VERSION.SDK_INT + "), TV apps found: "
+                    + lastTv + ", other apps: " + lastPhone + (lastError.isEmpty() ? "" : ", error: " + lastError);
         }
 
         @JavascriptInterface
