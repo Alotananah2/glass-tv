@@ -402,7 +402,7 @@ function renderPanel(){
     h=`<h2>WALLPAPER</h2>`+pick("wall","Scene",nm,"Alpine lake · Desert dusk · Night aurora · Green fjord · From Home Hub PC")+
       `<div class="d" style="font-size:18px;opacity:.6;margin:14px 6px">“From Home Hub PC” shows the picture you put in home-hub/data/wallpaper.jpg on your PC.</div>`;
   }else if(navSel==="hub"){
-    h=`<h2>HOME HUB</h2>`+pick("hubUrl","PC address",S.hubUrl||"Not set","e.g. http://192.168.3.20:8765 — shown in the Home Hub window on your PC")+
+    h=`<h2>HOME HUB</h2>`+pick("hubUrl","PC address",S.hubUrl||"Not set","e.g. http://192.168.3.20:8780 — shown in the Home Hub window on your PC")+
       `<div class="row f" data-act="hubTest"><div><div class="t">Test connection</div><div class="d">${hubInfo||"—"}</div></div><div class="v">›</div></div>`;
   }else{
     h=`<h2>ABOUT</h2><div class="row"><div class="t">Glass TV</div><div class="v">1.0</div></div><div class="row"><div class="t">Device</div><div class="v">${TV.deviceInfo()}</div></div>`+

@@ -20,7 +20,7 @@ HomeHub/
 - Checks your Wi-Fi network every minute and finds every device (phones, TV, PS5…)
 - Remembers when each device went online or offline (keeps 14 days of history)
 - Checks your internet every 15 seconds (ping, lost packets)
-- Website at `http://localhost:8765` with 5 pages:
+- Website at `http://localhost:8780` with 5 pages:
   - **Digital twin**: 3D view of your apartment with a green or red dot for each device
   - **Network map**: the router in the middle with every device around it
   - **Devices**: a card for each device with ping, % of the last 24 h it was online, and CPU/RAM where available
@@ -33,8 +33,8 @@ HomeHub/
 2. Download Home Hub (link at the top), unzip it somewhere it can stay, e.g. `C:\HomeHub\home-hub`.
 3. Double-click **start.bat**.
 4. Windows Firewall will ask: tick **Private networks**, then **Allow**. (The TV needs this to connect.)
-5. Open `http://localhost:8765`. The first scan takes about 30 seconds.
-6. The black window shows a line like `On TV / phone: http://192.168.3.20:8765`. Write that address down; the TV needs it.
+5. Open `http://localhost:8780`. The first scan takes about 30 seconds.
+6. The black window shows a line like `On TV / phone: http://192.168.3.20:8780`. Write that address down; the TV needs it.
 7. Optional: double-click **autostart.bat** so Home Hub starts every time you log in to Windows.
 
 ### Make it yours
@@ -59,7 +59,7 @@ Open `config.json` (it appears after the first run). Under `"ai"`, choose one:
 You can also change `"name"` to rename the AI. Restart start.bat after you edit the file.
 
 ### Optional: CPU/RAM from other computers
-On your Fedora machine: `pip install psutil`, then `python agent.py http://<hub address>:8765`
+On your Fedora machine: `pip install psutil`, then `python agent.py http://<hub address>:8780`
 
 ---
 
