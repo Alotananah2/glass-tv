@@ -89,6 +89,7 @@
   /* SCREENSAVER */
   #saver{position:fixed;inset:0;z-index:20;opacity:0;pointer-events:none;transition:opacity 1.2s;background:rgba(0,0,0,.15)}
   #saver.on{opacity:1;pointer-events:auto}
+  body.saving .view{opacity:0!important;transition:opacity 1.2s}
   #saver .box{position:absolute;left:8%;bottom:10%;transition:left 3s ease,bottom 3s ease}
   #sclock{font-size:150px;font-weight:200;letter-spacing:-3px;text-shadow:0 4px 40px rgba(0,0,0,.35)}
   #sdate{font-size:32px;opacity:.85;margin-left:8px}
@@ -319,7 +320,7 @@ function focus(el){
   const lbl=document.getElementById("applabel");
   if(VIEW==="home"&&el.dataset.pkg){lbl.textContent=el.dataset.label;lbl.style.opacity=1}else lbl.style.opacity=0;
 }
-function move(dir){
+function move(dir,loose){
   const items=[...document.querySelectorAll(`#${VIEW} .f`)].filter(e=>e.offsetParent!==null);
   if(!cur||!items.includes(cur)){focus(items[0]);return}
   const a=cur.getBoundingClientRect(),ax=a.left+a.width/2,ay=a.top+a.height/2;
@@ -328,14 +329,20 @@ function move(dir){
     if(e===cur)continue;
     const b=e.getBoundingClientRect(),bx=b.left+b.width/2,by=b.top+b.height/2,dx=bx-ax,dy=by-ay;
     let main,side;
-    if(dir==="L"){if(dx>=-4)continue;main=-dx;side=Math.abs(dy)}
-    if(dir==="R"){if(dx<=4)continue;main=dx;side=Math.abs(dy)}
+    const sameRow=b.bottom>a.top+4&&b.top<a.bottom-4;
+    if(dir==="L"){if(dx>=-4||!(sameRow||loose))continue;main=-dx;side=Math.abs(dy)}
+    if(dir==="R"){if(dx<=4||!(sameRow||loose))continue;main=dx;side=Math.abs(dy)}
     if(dir==="U"){if(dy>=-4)continue;main=-dy;side=Math.abs(dx)}
     if(dir==="D"){if(dy<=4)continue;main=dy;side=Math.abs(dx)}
     const sc=main+side*2.2;
     if(sc<bs){bs=sc;best=e}
   }
   if(best)focus(best);
+  else if(!loose&&VIEW==="settings"&&(dir==="L"||dir==="R")){
+    // jump between the menu on the left and the panel on the right
+    const tgt=dir==="R"?document.querySelector("#panel .f"):document.querySelector(".nav.sel");
+    if(tgt&&tgt!==cur)focus(tgt);
+  }
 }
 function activate(el){
   if(!el)return;
@@ -363,8 +370,8 @@ document.addEventListener("mousemove",()=>{document.body.style.cursor="default";
 /* ---------- screensaver ---------- */
 let idle=0,saverOn=false,saverWasOn=false;
 function wake(){idle=0;if(saverOn){stopSaver();saverWasOn=true}}
-function startSaver(){saverOn=true;document.getElementById("saver").classList.add("on");moveSaver()}
-function stopSaver(){if(!saverOn)return;saverOn=false;document.getElementById("saver").classList.remove("on")}
+function startSaver(){saverOn=true;document.body.classList.add("saving");document.getElementById("saver").classList.add("on");moveSaver()}
+function stopSaver(){if(!saverOn)return;saverOn=false;document.body.classList.remove("saving");document.getElementById("saver").classList.remove("on")}
 function moveSaver(){const b=document.querySelector("#saver .box");b.style.left=(5+Math.random()*45)+"%";b.style.bottom=(8+Math.random()*45)+"%"}
 setInterval(()=>{idle+=1;if(!saverOn&&S.saverMin>0&&idle>=S.saverMin*60&&VIEW!=="hub")startSaver();if(saverOn&&idle%30===0)moveSaver()},1000);
 
