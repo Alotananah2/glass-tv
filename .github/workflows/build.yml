@@ -2,6 +2,8 @@ name: Build Glass TV APK
 on:
   push:
   workflow_dispatch:
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -13,5 +15,15 @@ jobs:
         with: { gradle-version: '8.9' }
       - run: gradle assembleDebug --no-daemon --stacktrace
       - run: cp app/build/outputs/apk/debug/app-debug.apk GlassTV.apk
+      - name: Check the APK
+        run: |
+          AAPT=$(ls -d $ANDROID_HOME/build-tools/*/ | sort -V | tail -1)aapt
+          $AAPT dump badging GlassTV.apk | grep -E "package:|launchable|leanback|sdkVersion|uses-permission|application-label:"
+          unzip -l GlassTV.apk | grep -E "assets/|classes"
       - uses: actions/upload-artifact@v4
         with: { name: GlassTV-apk, path: GlassTV.apk }
+      - name: Publish download link (Releases)
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          gh release view latest >/dev/null 2>&1 || gh release create latest --title "Glass TV (latest build)" --notes "Download GlassTV.apk below, then install it on the TV with: adb install -r GlassTV.apk"
+          gh release upload latest GlassTV.apk --clobber
