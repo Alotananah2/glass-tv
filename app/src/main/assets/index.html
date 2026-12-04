@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1920, initial-scale=1">
+<title>Glass TV</title>
+<style>
+  :root{
+    --glass: rgba(255,255,255,.14);
+    --glass-strong: rgba(255,255,255,.24);
+    --line: rgba(255,255,255,.28);
+    --text: #fff;
+    --dim: rgba(255,255,255,.72);
+    --accent: #7fe3ff;
+    --radius: 26px;
+    --speed: 1;
+  }
+  *{box-sizing:border-box;margin:0;padding:0}
+  html,body{width:100%;height:100%;overflow:hidden;background:#0b1a20;color:var(--text);
+    font-family:"Google Sans","Roboto","Segoe UI",system-ui,sans-serif;-webkit-font-smoothing:antialiased}
+  body{cursor:none}
+  #wall{position:fixed;inset:-4%;z-index:0;transition:filter .6s}
+  #wall svg,#wall img{width:100%;height:100%;object-fit:cover;display:block}
+  body.motion #wall{animation:drift calc(60s / var(--speed)) ease-in-out infinite alternate}
+  @keyframes drift{from{transform:scale(1.02) translate(0,0)}to{transform:scale(1.08) translate(-1.5%,-1%)}}
+  body.blurwall #wall{filter:blur(18px) brightness(.72)}
+  .view{position:fixed;inset:0;z-index:2;opacity:0;pointer-events:none;transition:opacity .35s,transform .35s;transform:scale(.985)}
+  .view.on{opacity:1;pointer-events:auto;transform:none}
+
+  /* glass */
+  .glass{background:var(--glass);border:1px solid var(--line);
+    backdrop-filter:blur(22px) saturate(160%);-webkit-backdrop-filter:blur(22px) saturate(160%);
+    box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 10px 40px rgba(0,0,0,.18)}
+
+  /* focus */
+  .f{transition:transform .18s ease,box-shadow .18s ease,background .18s;outline:none}
+  .f.focus{transform:scale(1.08);box-shadow:0 0 0 4px #fff,0 18px 50px rgba(0,0,0,.45);z-index:5}
+
+  /* HOME */
+  #home .top{position:absolute;top:120px;left:0;right:0;text-align:center;text-shadow:0 2px 30px rgba(0,0,0,.25)}
+  #date{font-size:30px;font-weight:500;letter-spacing:.5px;opacity:.92}
+  #clock{filter:drop-shadow(0 3px 18px rgba(0,40,60,.35));font-size:200px;font-weight:200;line-height:1;letter-spacing:-4px;margin-top:6px;
+    background:linear-gradient(180deg,rgba(255,255,255,.98),rgba(255,255,255,.62));-webkit-background-clip:text;background-clip:text;color:transparent}
+  #pill{position:absolute;top:44px;right:60px;padding:12px 22px;border-radius:40px;font-size:22px;display:flex;gap:12px;align-items:center}
+  #pill .dot{width:12px;height:12px;border-radius:50%;background:#5ef08a;box-shadow:0 0 12px #5ef08a}
+  #pill.bad .dot{background:#ff6b6b;box-shadow:0 0 12px #ff6b6b}
+  #apps{position:absolute;left:0;right:0;top:560px;display:flex;justify-content:center;gap:28px;padding:20px}
+  .tile{width:256px;height:144px;border-radius:var(--radius);overflow:hidden;position:relative;flex:none;display:flex;align-items:center;justify-content:center}
+  .tile img.banner{width:100%;height:100%;object-fit:cover}
+  .tile img.icon{width:84px;height:84px;object-fit:contain;filter:drop-shadow(0 4px 10px rgba(0,0,0,.25))}
+  .tile .lbl{position:absolute;bottom:10px;left:0;right:0;text-align:center;font-size:20px;font-weight:500;text-shadow:0 1px 6px rgba(0,0,0,.5)}
+  .tile.hasbanner .lbl{display:none}
+  .tile.icononly img.icon{margin-bottom:26px}
+  #applabel{position:absolute;top:760px;left:0;right:0;text-align:center;font-size:26px;font-weight:500;opacity:0;transition:opacity .2s;text-shadow:0 2px 12px rgba(0,0,0,.4)}
+  #quick{position:absolute;left:0;right:0;top:830px;display:flex;justify-content:center;gap:22px}
+  .qb{width:120px;height:84px;border-radius:24px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;font-size:16px;color:var(--dim)}
+  .qb svg{width:30px;height:30px;stroke:#fff;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+  .qb.focus{color:#fff;background:var(--glass-strong)}
+
+  /* ALL APPS */
+  #all{padding:80px 120px}
+  #all h1,#settings h1{font-size:52px;font-weight:300;margin-bottom:34px}
+  #grid{display:grid;grid-template-columns:repeat(6,256px);gap:34px 30px;height:880px;overflow:hidden;padding:12px;justify-content:center}
+  #grid .tile{width:256px}
+
+  /* SETTINGS */
+  #settings{padding:80px 120px;display:flex;gap:50px}
+  #settings .side{width:380px}
+  #settings .side .sub{font-size:16px;letter-spacing:3px;opacity:.6;margin:-24px 0 40px}
+  .nav{display:block;width:100%;padding:18px 26px;border-radius:18px;font-size:24px;color:var(--dim);margin-bottom:8px}
+  .nav.sel{background:rgba(255,255,255,.9);color:#123}
+  .nav.focus{transform:scale(1.03)}
+  #panel{flex:1;border-radius:34px;padding:44px 50px;height:900px;overflow:hidden}
+  #panel h2{font-size:20px;letter-spacing:3px;opacity:.6;margin:10px 0 18px;font-weight:600}
+  .row{display:flex;align-items:center;justify-content:space-between;padding:20px 26px;border-radius:20px;margin-bottom:10px;background:rgba(255,255,255,.06)}
+  .row .t{font-size:26px}
+  .row .d{font-size:18px;opacity:.6;margin-top:4px}
+  .row .v{font-size:22px;opacity:.9}
+  .sw{width:72px;height:40px;border-radius:30px;background:rgba(255,255,255,.25);position:relative;transition:.2s}
+  .sw::after{content:"";position:absolute;top:4px;left:4px;width:32px;height:32px;border-radius:50%;background:#fff;transition:.2s}
+  .sw.on{background:#38c172}.sw.on::after{left:36px}
+  .row.focus{transform:scale(1.02);background:rgba(255,255,255,.18)}
+  .favgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+  .fav{display:flex;align-items:center;gap:14px;padding:12px 16px;border-radius:16px;background:rgba(255,255,255,.06);font-size:20px}
+  .fav img{width:44px;height:44px;border-radius:10px}
+  .fav .star{margin-left:auto;font-size:26px;opacity:.35}
+  .fav.on .star{opacity:1;color:#ffd75e}
+
+  /* SCREENSAVER */
+  #saver{position:fixed;inset:0;z-index:20;opacity:0;pointer-events:none;transition:opacity 1.2s;background:rgba(0,0,0,.15)}
+  #saver.on{opacity:1;pointer-events:auto}
+  #saver .box{position:absolute;left:8%;bottom:10%;transition:left 3s ease,bottom 3s ease}
+  #sclock{font-size:150px;font-weight:200;letter-spacing:-3px;text-shadow:0 4px 40px rgba(0,0,0,.35)}
+  #sdate{font-size:32px;opacity:.85;margin-left:8px}
+  #sinfo{font-size:24px;opacity:.75;margin:14px 0 0 8px}
+
+  /* hub overlay */
+  #hub{background:#000}
+  #hub iframe{width:100%;height:100%;border:0;background:#111}
+  #hub .hint{position:absolute;top:20px;right:30px;padding:10px 20px;border-radius:20px;font-size:18px}
+
+  #toast{position:fixed;bottom:60px;left:50%;transform:translateX(-50%) translateY(40px);padding:16px 30px;border-radius:30px;font-size:22px;opacity:0;transition:.3s;z-index:30}
+  #toast.on{opacity:1;transform:translateX(-50%)}
+</style>
+</head>
+<body class="motion">
+<div id="wall"></div>
+
+<!-- HOME -->
+<section class="view on" id="home">
+  <div id="pill" class="glass" style="display:none"><span class="dot"></span><span id="pilltxt">Home Hub</span></div>
+  <div class="top">
+    <div id="date"></div>
+    <div id="clock">00:00</div>
+  </div>
+  <div id="apps"></div>
+  <div id="applabel"></div>
+  <div id="quick"></div>
+</section>
+
+<!-- ALL APPS -->
+<section class="view" id="all">
+  <h1>All apps</h1>
+  <div id="grid"></div>
+</section>
+
+<!-- SETTINGS -->
+<section class="view" id="settings">
+  <div class="side">
+    <h1>Settings</h1>
+    <div class="sub">GLASS TV</div>
+    <div id="navs"></div>
+  </div>
+  <div id="panel" class="glass"></div>
+</section>
+
+<!-- HOME HUB -->
+<section class="view" id="hub">
+  <iframe id="hubframe" src="about:blank"></iframe>
+  <div class="hint glass">Press Back to return</div>
+</section>
+
+<div id="saver"><div class="box"><div id="sclock"></div><div id="sdate"></div><div id="sinfo"></div></div></div>
+<div id="toast" class="glass"></div>
+
+<script>
+/* ---------- Bridge (falls back to a fake one so you can test in a PC browser) ---------- */
+const TV = window.Android || {
+  getApps(){
+    const n=["YouTube","Netflix","Disney+","Prime Video","Shahid","Spotify","Plex","VLC","Chrome","Play Store","TCL Channel","File Manager","Kodi","Twitch","OSN+","Apple TV"];
+    const c=["#ff2d2d","#e50914","#1a3fbd","#00a8e1","#14b88f","#1db954","#e5a00d","#ff8800","#4285f4","#01875f","#c8102e","#607d8b","#17b2e7","#9146ff","#222","#111"];
+    return JSON.stringify(n.map((l,i)=>({pkg:"demo."+l.replace(/\W/g,'').toLowerCase(),label:l,tv:true,banner:"",
+      icon:"data:image/svg+xml,"+encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='${c[i]}'/><text x='50' y='64' font-size='42' text-anchor='middle' fill='white' font-family='Arial' font-weight='bold'>${l[0]}</text></svg>`)})));
+  },
+  launch(p){toast("Would open "+p)}, openTvSettings(){toast("Would open TV settings")}, openWifiSettings(){toast("Would open Wi-Fi settings")},
+  openAppInfo(p){toast("App info "+p)}, openUrl(u){toast(u)}, deviceInfo(){return "Browser preview"}, reload(){location.reload()}
+};
+
+/* ---------- settings storage ---------- */
+const DEF={showDate:true,h24:true,seconds:false,motion:true,blurOnMenus:true,saverMin:10,saverPreview:false,
+  wallpaper:"alpine",customWall:"",hubUrl:"",favs:[],accent:"#7fe3ff"};
+let S={...DEF};
+try{S={...DEF,...JSON.parse(localStorage.getItem("glasstv")||"{}")}}catch(e){}
+const save=()=>{try{localStorage.setItem("glasstv",JSON.stringify(S))}catch(e){}};
+
+/* ---------- wallpaper: drawn in code, no internet needed ---------- */
+const SCENES={
+  alpine:{name:"Alpine lake",sky:["#9fd8e3","#cfeef0","#e9f6f2"],far:"#7fb3c0",mid:"#3f7f8c",near:"#a45a3c",water:"#5fb7c2",snow:true},
+  dusk:{name:"Desert dusk",sky:["#ff9a6b","#ffc48a","#ffe0b0"],far:"#c97b6b",mid:"#8a4a5a",near:"#4a2d3e",water:"#d98a7a",snow:false},
+  night:{name:"Night aurora",sky:["#06121f","#0b2a3a","#145a5a"],far:"#1b3d4d",mid:"#10293a",near:"#08151f",water:"#0d3a46",snow:true,aurora:true},
+  fjord:{name:"Green fjord",sky:["#b9d9f0","#dcebf5","#f2f7f9"],far:"#8fa9b8",mid:"#4f7a5a",near:"#2f5a3a",water:"#6f9fb0",snow:true}
+};
+function rng(seed){return()=>{seed=(seed*16807)%2147483647;return(seed-1)/2147483646}}
+function ridge(r,base,amp,peaks,W){
+  let pts=[[0,base]];const step=W/60;let y=base;
+  for(let x=step;x<=W;x+=step){
+    const p=peaks.reduce((a,[px,ph,pw])=>a+ph*Math.exp(-((x-px)**2)/(2*pw*pw)),0);
+    y=base-p-amp*(r()-.5);pts.push([x,y]);
+  }
+  return pts;
+}
+function drawScene(key){
+  const s=SCENES[key]||SCENES.alpine,W=1920,H=1080,hz=640,r=rng(key.length*999+7);
+  const path=(pts,fill,extra="")=>`<path d="M${pts.map(p=>p.map(v=>v.toFixed(1)).join(",")).join(" L")} L${W},${hz} L0,${hz} Z" fill="${fill}" ${extra}/>`;
+  const far=ridge(r,hz-40,12,[[420,190,170],[1000,250,150],[1520,170,200]],W);
+  const mid=ridge(r,hz-14,9,[[300,110,140],[1250,140,190],[1750,90,120]],W);
+  const near=ridge(r,hz+4,6,[[120,90,160],[1800,110,170],[800,40,220]],W);
+  let snow="";
+  if(s.snow){
+    const pi=far.reduce((bi,p,i)=>p[1]<far[bi][1]?i:bi,0),line=far[pi][1]+75;
+    let a=pi,b=pi;while(a>0&&far[a-1][1]<line)a--;while(b<far.length-1&&far[b+1][1]<line)b++;
+    const top=far.slice(a,b+1),back=[];
+    for(let x=far[b][0];x>=far[a][0];x-=22)back.push([x,line-(back.length%2?8:-10)*(.6+r()*.6)]);
+    snow=`<path d="M${top.concat(back).map(p=>p[0].toFixed(1)+","+p[1].toFixed(1)).join(" L")} Z" fill="#fff" opacity=".8"/>`;
+  }
+  const aurora=s.aurora?`<g opacity=".55" filter="url(#b8)"><path d="M0,260 C400,120 700,330 1100,200 S1700,150 1920,240 L1920,330 C1500,260 1200,380 900,300 S300,260 0,360Z" fill="#3cffb0"/><path d="M200,180 C600,80 900,240 1400,140 L1500,210 C1000,300 600,170 250,260Z" fill="#7a6cff"/></g>`:"";
+  const stars=s.aurora?Array.from({length:120},()=>`<circle cx="${(r()*W).toFixed(0)}" cy="${(r()*hz*.8).toFixed(0)}" r="${(r()*1.6+.3).toFixed(1)}" fill="#fff" opacity="${(r()*.8+.2).toFixed(2)}"/>`).join(""):"";
+  const land=`${path(far,s.far)}${snow}${path(mid,s.mid)}${path(near,s.near)}`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMidYMid slice">
+  <defs><linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${s.sky[0]}"/><stop offset=".6" stop-color="${s.sky[1]}"/><stop offset="1" stop-color="${s.sky[2]}"/></linearGradient>
+  <linearGradient id="wat" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${s.water}" stop-opacity=".55"/><stop offset="1" stop-color="${s.water}"/></linearGradient>
+  <filter id="b3"><feGaussianBlur stdDeviation="3"/></filter><filter id="b8"><feGaussianBlur stdDeviation="30"/></filter></defs>
+  <rect width="${W}" height="${H}" fill="url(#sky)"/>${stars}${aurora}
+  <g>${land}</g>
+  <g transform="translate(0 ${hz*2}) scale(1 -1)" opacity=".55" filter="url(#b3)">${land}</g>
+  <rect y="${hz}" width="${W}" height="${H-hz}" fill="url(#wat)" opacity=".55"/>
+  ${Array.from({length:26},()=>{const y=hz+20+r()*(H-hz-40),x=r()*W;return `<rect x="${x.toFixed(0)}" y="${y.toFixed(0)}" width="${(60+r()*220).toFixed(0)}" height="2" fill="#fff" opacity=".18"/>`}).join("")}
+  </svg>`;
+}
+function applyWall(){
+  const w=document.getElementById("wall");
+  if(S.wallpaper==="custom"&&S.customWall){w.innerHTML=`<img src="${S.customWall}" onerror="this.parentNode.innerHTML=drawScene('alpine')">`}
+  else if(S.wallpaper==="hub"&&S.hubUrl){w.innerHTML=`<img src="${S.hubUrl.replace(/\/$/,'')}/wallpaper?${Date.now()}" onerror="this.parentNode.innerHTML=drawScene('alpine')">`}
+  else w.innerHTML=drawScene(S.wallpaper in SCENES?S.wallpaper:"alpine");
+  document.body.classList.toggle("motion",S.motion);
+}
+
+/* ---------- apps ---------- */
+let APPS=[];
+const KNOWN=["youtube","netflix","disney","amazon","prime","hbo","max","shahid","osn","spotify","dazn","twitch","plex","kodi","vlc","chrome","browser"];
+function loadApps(){
+  try{APPS=JSON.parse(TV.getApps())}catch(e){APPS=[]}
+  APPS.sort((a,b)=>a.label.localeCompare(b.label));
+  if(!S.favs.length){
+    const picks=[];
+    for(const k of KNOWN){const a=APPS.find(x=>(x.label+x.pkg).toLowerCase().includes(k)&&!picks.includes(x.pkg));if(a)picks.push(a.pkg);if(picks.length>=6)break}
+    for(const a of APPS){if(picks.length>=6)break;if(!picks.includes(a.pkg))picks.push(a.pkg)}
+    S.favs=picks;save();
+  }
+}
+const app=p=>APPS.find(a=>a.pkg===p);
+function tileHTML(a){
+  if(!a)return"";
+  const hasB=!!a.banner;
+  return `<div class="tile glass f ${hasB?"hasbanner":"icononly"}" data-pkg="${a.pkg}" data-label="${a.label.replace(/"/g,"&quot;")}">
+    ${hasB?`<img class="banner" src="${a.banner}">`:`<img class="icon" src="${a.icon}">`}<div class="lbl">${a.label}</div></div>`;
+}
+const ICONS={
+  apps:'<rect x="3" y="3" width="7" height="7" rx="2"/><rect x="14" y="3" width="7" height="7" rx="2"/><rect x="3" y="14" width="7" height="7" rx="2"/><rect x="14" y="14" width="7" height="7" rx="2"/>',
+  wifi:'<path d="M2 9a15 15 0 0 1 20 0"/><path d="M5 12.5a10 10 0 0 1 14 0"/><path d="M8.5 16a5 5 0 0 1 7 0"/><circle cx="12" cy="19.5" r=".8"/>',
+  moon:'<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>',
+  home:'<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>',
+  gear:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
+  tv:'<rect x="2" y="5" width="20" height="13" rx="2"/><path d="M8 21h8"/>'
+};
+const QUICK=[
+  {id:"apps",label:"All apps",ic:"apps",go:()=>show("all")},
+  {id:"wifi",label:"Wi-Fi",ic:"wifi",go:()=>TV.openWifiSettings()},
+  {id:"saver",label:"Screensaver",ic:"moon",go:()=>startSaver()},
+  {id:"hub",label:"Home Hub",ic:"home",go:()=>openHub()},
+  {id:"set",label:"Settings",ic:"gear",go:()=>show("settings")},
+  {id:"tvset",label:"TV settings",ic:"tv",go:()=>TV.openTvSettings()}
+];
+function renderHome(){
+  document.getElementById("apps").innerHTML=S.favs.map(p=>tileHTML(app(p))).join("");
+  document.getElementById("quick").innerHTML=QUICK.map(q=>`<div class="qb glass f" data-q="${q.id}"><svg viewBox="0 0 24 24">${ICONS[q.ic]}</svg>${q.label}</div>`).join("");
+}
+function renderAll(){document.getElementById("grid").innerHTML=APPS.map(tileHTML).join("")}
+
+/* ---------- clock ---------- */
+const pad=n=>String(n).padStart(2,"0");
+function timeStr(d,sec){let h=d.getHours();if(!S.h24){h=h%12||12}return pad(h)+":"+pad(d.getMinutes())+(sec?":"+pad(d.getSeconds()):"")}
+function dateStr(d){return d.toLocaleDateString("en-GB",{weekday:"long",day:"numeric",month:"long"})}
+function tick(){
+  const d=new Date();
+  document.getElementById("clock").textContent=timeStr(d,S.seconds);
+  const de=document.getElementById("date");de.textContent=dateStr(d);de.style.visibility=S.showDate?"visible":"hidden";
+  document.getElementById("sclock").textContent=timeStr(d,false);
+  document.getElementById("sdate").textContent=dateStr(d);
+}
+
+/* ---------- Home Hub (your PC dashboard) ---------- */
+let hubInfo="";
+async function pollHub(){
+  const pill=document.getElementById("pill");
+  if(!S.hubUrl){pill.style.display="none";return}
+  pill.style.display="flex";
+  try{
+    const r=await fetch(S.hubUrl.replace(/\/$/,"")+"/api/summary",{cache:"no-store"});
+    const j=await r.json();
+    hubInfo=`${j.online} online${j.latency_ms!=null?" · "+Math.round(j.latency_ms)+" ms":""}${j.offline_alert?" · "+j.offline_alert:""}`;
+    document.getElementById("pilltxt").textContent=hubInfo;
+    pill.classList.toggle("bad",!j.internet_ok);
+  }catch(e){document.getElementById("pilltxt").textContent="Home Hub offline";pill.classList.add("bad");hubInfo=""}
+  document.getElementById("sinfo").textContent=hubInfo;
+}
+function openHub(){
+  if(!S.hubUrl){toast("Set the Home Hub address in Settings first");show("settings");selNav("hub");return}
+  document.getElementById("hubframe").src=S.hubUrl;show("hub");
+}
+
+/* ---------- views ---------- */
+let VIEW="home";
+const lastFocus={};
+function show(v){
+  if(VIEW!==v)lastFocus[VIEW]=cur;
+  document.querySelectorAll(".view").forEach(e=>e.classList.toggle("on",e.id===v));
+  VIEW=v;
+  document.body.classList.toggle("blurwall",S.blurOnMenus&&(v==="all"||v==="settings"));
+  if(v==="all")renderAll();
+  if(v==="settings")renderSettings();
+  if(v!=="hub")document.getElementById("hubframe").src="about:blank";
+  setTimeout(()=>{const keep=lastFocus[v];focus(keep&&document.body.contains(keep)?keep:firstIn(v))},30);
+}
+const firstIn=v=>{const e=document.querySelector(`#${v} .f`);return e};
+window.onBack=()=>{if(saverOn){stopSaver();return}if(VIEW!=="home")show("home");else focus(firstIn("home"))};
+window.onHomePressed=()=>{stopSaver();show("home");focus(firstIn("home"))};
+window.onMenu=()=>{if(VIEW==="home"&&cur&&cur.dataset.pkg)TV.openAppInfo(cur.dataset.pkg)};
+window.onAppsChanged=()=>{loadApps();renderHome();if(VIEW==="all")renderAll()};
+window.onResumeTV=()=>{stopSaver();tick();pollHub()};
+
+/* ---------- D-pad focus navigation ---------- */
+let cur=null;
+function focus(el){
+  if(!el)return;
+  if(cur)cur.classList.remove("focus");
+  cur=el;el.classList.add("focus");
+  el.scrollIntoView({block:"nearest",inline:"nearest"});
+  const lbl=document.getElementById("applabel");
+  if(VIEW==="home"&&el.dataset.pkg){lbl.textContent=el.dataset.label;lbl.style.opacity=1}else lbl.style.opacity=0;
+}
+function move(dir){
+  const items=[...document.querySelectorAll(`#${VIEW} .f`)].filter(e=>e.offsetParent!==null);
+  if(!cur||!items.includes(cur)){focus(items[0]);return}
+  const a=cur.getBoundingClientRect(),ax=a.left+a.width/2,ay=a.top+a.height/2;
+  let best=null,bs=1e9;
+  for(const e of items){
+    if(e===cur)continue;
+    const b=e.getBoundingClientRect(),bx=b.left+b.width/2,by=b.top+b.height/2,dx=bx-ax,dy=by-ay;
+    let main,side;
+    if(dir==="L"){if(dx>=-4)continue;main=-dx;side=Math.abs(dy)}
+    if(dir==="R"){if(dx<=4)continue;main=dx;side=Math.abs(dy)}
+    if(dir==="U"){if(dy>=-4)continue;main=-dy;side=Math.abs(dx)}
+    if(dir==="D"){if(dy<=4)continue;main=dy;side=Math.abs(dx)}
+    const sc=main+side*2.2;
+    if(sc<bs){bs=sc;best=e}
+  }
+  if(best)focus(best);
+}
+function activate(el){
+  if(!el)return;
+  if(el.dataset.pkg){TV.launch(el.dataset.pkg);return}
+  if(el.dataset.q){QUICK.find(q=>q.id===el.dataset.q).go();return}
+  if(el.dataset.nav){selNav(el.dataset.nav);return}
+  if(el.dataset.act){ACTIONS[el.dataset.act](el);return}
+}
+document.addEventListener("keydown",e=>{
+  wake();
+  if(saverWasOn){saverWasOn=false;e.preventDefault();return}
+  if(VIEW==="hub"&&e.key!=="Escape"&&e.key!=="Backspace")return;
+  const k=e.key;
+  if(k==="ArrowLeft")move("L");else if(k==="ArrowRight")move("R");
+  else if(k==="ArrowUp")move("U");else if(k==="ArrowDown")move("D");
+  else if(k==="Enter"||k===" ")activate(cur);
+  else if(k==="Escape"||k==="Backspace"||k==="GoBack")window.onBack();
+  else if(k==="ContextMenu"||k==="m")window.onMenu();
+  else return;
+  e.preventDefault();
+});
+document.addEventListener("click",e=>{const f=e.target.closest(".f");if(f){focus(f);activate(f)}});
+document.addEventListener("mousemove",()=>{document.body.style.cursor="default";wake()});
+
+/* ---------- screensaver ---------- */
+let idle=0,saverOn=false,saverWasOn=false;
+function wake(){idle=0;if(saverOn){stopSaver();saverWasOn=true}}
+function startSaver(){saverOn=true;document.getElementById("saver").classList.add("on");moveSaver()}
+function stopSaver(){if(!saverOn)return;saverOn=false;document.getElementById("saver").classList.remove("on")}
+function moveSaver(){const b=document.querySelector("#saver .box");b.style.left=(5+Math.random()*45)+"%";b.style.bottom=(8+Math.random()*45)+"%"}
+setInterval(()=>{idle+=1;if(!saverOn&&S.saverMin>0&&idle>=S.saverMin*60&&VIEW!=="hub")startSaver();if(saverOn&&idle%30===0)moveSaver()},1000);
+
+/* ---------- settings screen ---------- */
+const NAVS=[["fav","Favourites"],["ui","Interface"],["motion","Motion"],["saver","Screensaver"],["wall","Wallpaper"],["hub","Home Hub"],["about","About"]];
+let navSel="fav";
+function renderSettings(){
+  document.getElementById("navs").innerHTML=NAVS.map(([k,l])=>`<div class="nav f ${k===navSel?"sel":""}" data-nav="${k}">${l}</div>`).join("");
+  renderPanel();
+}
+function selNav(k){navSel=k;document.querySelectorAll(".nav").forEach(n=>n.classList.toggle("sel",n.dataset.nav===k));renderPanel()}
+const tog=(key,t,d)=>`<div class="row f" data-act="tog" data-key="${key}"><div><div class="t">${t}</div>${d?`<div class="d">${d}</div>`:""}</div><div class="sw ${S[key]?"on":""}"></div></div>`;
+const pick=(act,t,v,d)=>`<div class="row f" data-act="${act}"><div><div class="t">${t}</div>${d?`<div class="d">${d}</div>`:""}</div><div class="v">${v} ›</div></div>`;
+function renderPanel(){
+  const p=document.getElementById("panel");let h="";
+  if(navSel==="fav"){
+    h=`<h2>FAVOURITES ON THE HOME SCREEN</h2><div class="d" style="font-size:18px;opacity:.6;margin-bottom:18px">Press OK to add or remove. Order follows the order you pick them.</div><div class="favgrid">`+
+      APPS.map(a=>`<div class="fav f ${S.favs.includes(a.pkg)?"on":""}" data-act="fav" data-p="${a.pkg}"><img src="${a.icon}"><span>${a.label}</span><span class="star">★</span></div>`).join("")+`</div>`;
+  }else if(navSel==="ui"){
+    h=`<h2>INTERFACE</h2>`+tog("showDate","Show date","Above the clock")+tog("h24","24-hour time")+tog("seconds","Show seconds")+tog("blurOnMenus","Blur wallpaper behind menus");
+  }else if(navSel==="motion"){
+    h=`<h2>MOTION</h2>`+tog("motion","Moving wallpaper","Slow drift, like a live photo");
+  }else if(navSel==="saver"){
+    h=`<h2>SCREENSAVER</h2>`+pick("saverMin","Start after",S.saverMin?S.saverMin+" min":"Never","Wallpaper with date and time")+
+      `<div class="row f" data-act="saverNow"><div><div class="t">Preview screensaver</div><div class="d">Press any key to close</div></div><div class="v">›</div></div>`;
+  }else if(navSel==="wall"){
+    const nm=S.wallpaper==="custom"?"Image link":S.wallpaper==="hub"?"From Home Hub PC":(SCENES[S.wallpaper]||SCENES.alpine).name;
+    h=`<h2>WALLPAPER</h2>`+pick("wall","Scene",nm,"Alpine lake · Desert dusk · Night aurora · Green fjord · From Home Hub PC")+
+      `<div class="d" style="font-size:18px;opacity:.6;margin:14px 6px">“From Home Hub PC” shows the picture you put in home-hub/data/wallpaper.jpg on your PC.</div>`;
+  }else if(navSel==="hub"){
+    h=`<h2>HOME HUB</h2>`+pick("hubUrl","PC address",S.hubUrl||"Not set","e.g. http://192.168.3.20:8765 — shown in the Home Hub window on your PC")+
+      `<div class="row f" data-act="hubTest"><div><div class="t">Test connection</div><div class="d">${hubInfo||"—"}</div></div><div class="v">›</div></div>`;
+  }else{
+    h=`<h2>ABOUT</h2><div class="row"><div class="t">Glass TV</div><div class="v">1.0</div></div><div class="row"><div class="t">Device</div><div class="v">${TV.deviceInfo()}</div></div>`+
+      `<div class="row f" data-act="reload"><div class="t">Reload launcher</div><div class="v">›</div></div>`+
+      `<div class="row f" data-act="reset"><div><div class="t">Restore Home</div><div class="d">Reset every setting to default</div></div><div class="v">›</div></div>`;
+  }
+  p.innerHTML=h;
+}
+const ACTIONS={
+  tog(el){S[el.dataset.key]=!S[el.dataset.key];save();el.querySelector(".sw").classList.toggle("on",S[el.dataset.key]);applyWall();tick()},
+  fav(el){const p=el.dataset.p,i=S.favs.indexOf(p);if(i>=0)S.favs.splice(i,1);else S.favs.push(p);save();el.classList.toggle("on",i<0);renderHome()},
+  saverMin(el){const o=[0,2,5,10,15,30];S.saverMin=o[(o.indexOf(S.saverMin)+1)%o.length];save();el.querySelector(".v").textContent=(S.saverMin?S.saverMin+" min":"Never")+" ›"},
+  saverNow(){startSaver()},
+  wall(el){const o=[...Object.keys(SCENES),"hub"];S.wallpaper=o[(o.indexOf(S.wallpaper)+1)%o.length];save();applyWall();
+    el.querySelector(".v").textContent=(S.wallpaper==="hub"?"From Home Hub PC":SCENES[S.wallpaper].name)+" ›"},
+  hubUrl(el){const v=prompt("Home Hub address (from the window on your PC):",S.hubUrl||"http://192.168.3.");if(v!==null){S.hubUrl=v.trim();save();pollHub().then(renderPanel)}},
+  async hubTest(){await pollHub();renderPanel();toast(hubInfo?"Connected: "+hubInfo:"Can't reach the Home Hub")},
+  reload(){TV.reload()},
+  reset(){if(confirm("Reset Glass TV settings?")){localStorage.removeItem("glasstv");TV.reload()}}
+};
+
+/* ---------- toast ---------- */
+let tt;function toast(m){const t=document.getElementById("toast");t.textContent=m;t.classList.add("on");clearTimeout(tt);tt=setTimeout(()=>t.classList.remove("on"),2600)}
+window.toast=toast;
+
+/* ---------- start ---------- */
+applyWall();loadApps();renderHome();tick();
+setInterval(tick,1000);pollHub();setInterval(pollHub,30000);
+setTimeout(()=>focus(firstIn("home")),60);
+</script>
+</body>
+</html>
