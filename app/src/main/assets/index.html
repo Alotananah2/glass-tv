@@ -166,7 +166,7 @@
 
   /* FIRST-RUN SETUP */
   #setup{display:flex;align-items:center;justify-content:center;background:rgba(3,10,16,.35)}
-  .sbox{width:1280px;min-height:760px;border-radius:44px;padding:60px 80px 50px;display:flex;flex-direction:column}
+  .sbox{width:1280px;min-height:760px;max-height:1000px;overflow:hidden;border-radius:44px;padding:60px 80px 50px;display:flex;flex-direction:column}
   .sdots{display:flex;gap:10px;margin-bottom:34px}
   .sdots i{width:44px;height:6px;border-radius:4px;background:rgba(255,255,255,.22)}
   .sdots i.on{background:#fff}
@@ -222,6 +222,8 @@
   #toast{position:fixed;bottom:60px;left:50%;transform:translateX(-50%) translateY(40px);padding:16px 30px;border-radius:30px;font-size:22px;opacity:0;transition:.3s;z-index:30}
   #toast.on{opacity:1;transform:translateX(-50%)}
 </style>
+<script>/* always show the full 1920x1080 screen, on any TV or browser */
+(function(){function fit(){var k=Math.min(innerWidth/1920,innerHeight/1080);document.documentElement.style.zoom=(k>0.98&&k<1.02)?"":k}fit();addEventListener("resize",fit)})();</script>
 </head>
 <body class="motion">
 <div id="wall"></div>
@@ -686,6 +688,24 @@ function jBase(){
   if(a&&!/^https?:\/\//.test(a))a="http://"+a;
   return a.replace(/\/$/,"");
 }
+/* Jarvis remote: "open YouTube on the TV", "volume up"... (the PC queues commands; the TV picks them up) */
+function findApp(name){
+  const q=(name||"").toLowerCase().replace(/[^a-z0-9 ]/g,"").trim();if(!q)return null;
+  return APPS.find(a=>a.label.toLowerCase()===q)||APPS.find(a=>a.label.toLowerCase().startsWith(q))||
+         APPS.find(a=>a.label.toLowerCase().includes(q))||APPS.find(a=>q.includes(a.label.toLowerCase()));
+}
+function tvCommand(c){
+  const v=c.value||"";
+  if(c.action==="open_app"){const a=findApp(v);if(a){toast("Jarvis: opening "+a.label);TV.launch(a.pkg)}else toast("Jarvis: no app called "+v)}
+  else if(c.action==="youtube_search"){toast("Jarvis: YouTube · "+v);TV.openUrl("https://www.youtube.com/results?search_query="+encodeURIComponent(v))}
+  else if(c.action==="home"){if(typeof closeJarvis==="function"&&JV.open)closeJarvis();show("home")}
+  else if(c.action==="back"){if(window.onBack)onBack()}
+  else if(TV.tvKey)TV.tvKey(c.action);
+}
+// the TV app itself polls (keeps working while YouTube or another app is on screen); give it the address + PIN
+function tvRemoteSetup(){try{if(TV.setJarvis)TV.setJarvis(jBase()||"",S.jPin||"")}catch(e){}}
+setInterval(tvRemoteSetup,30000);setTimeout(tvRemoteSetup,2000);
+window.onTvCommand=c=>{try{tvCommand(typeof c==="string"?JSON.parse(c):c)}catch(e){}};
 async function jreq(path,body,ms){
   const base=jBase(); if(!base)throw new Error("Set the Jarvis address in Settings");
   const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),ms||120000);

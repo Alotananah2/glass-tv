@@ -84,6 +84,10 @@ public class MainActivity extends Activity {
         web = new WebView(this);
         web.setBackgroundColor(0xFF0B1A20);
         WebSettings s = web.getSettings();
+        // lay the page out at 1920x1080 and scale it to the TV, whatever the TV's pixel density is
+        s.setUseWideViewPort(true);
+        s.setLoadWithOverviewMode(true);
+        s.setTextZoom(100);
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
         s.setAllowFileAccess(true);
@@ -137,6 +141,93 @@ public class MainActivity extends Activity {
     }
 
     private static String q(String s) { return JSONObject.quote(s == null ? "" : s); }
+
+    // ---- Jarvis remote: poll the PC for TV commands, even while another app is on screen
+    private volatile String remoteBase = "", remotePin = "";
+    private Thread remoteThread;
+
+    private void startRemote() {
+        if (remoteThread != null || remoteBase.isEmpty() || remotePin.isEmpty()) return;
+        remoteThread = new Thread(() -> {
+            while (true) {
+                try {
+                    java.net.HttpURLConnection h = (java.net.HttpURLConnection) new java.net.URL(remoteBase + "/tv/next").openConnection();
+                    h.setConnectTimeout(3000);
+                    h.setReadTimeout(4000);
+                    h.setRequestProperty("X-Pin", remotePin);
+                    if (h.getResponseCode() == 200) {
+                        StringBuilder b = new StringBuilder();
+                        try (java.io.BufferedReader r = new java.io.BufferedReader(new java.io.InputStreamReader(h.getInputStream(), "UTF-8"))) {
+                            String l; while ((l = r.readLine()) != null) b.append(l);
+                        }
+                        org.json.JSONArray cmds = new org.json.JSONObject(b.toString()).optJSONArray("commands");
+                        for (int i = 0; cmds != null && i < cmds.length(); i++) runRemote(cmds.getJSONObject(i));
+                    }
+                    h.disconnect();
+                } catch (Exception ignored) {}
+                try { Thread.sleep(2500); } catch (InterruptedException e) { return; }
+            }
+        }, "jarvis-tv-remote");
+        remoteThread.setDaemon(true);
+        remoteThread.start();
+    }
+
+    private void runRemote(org.json.JSONObject c) {
+        String a = c.optString("action"), v = c.optString("value");
+        AudioManager am = (AudioManager) getSystemService(AUDIO_SERVICE);
+        try {
+            switch (a) {
+                case "volume_up": for (int i = 0; i < 3; i++) am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_RAISE, AudioManager.FLAG_SHOW_UI); break;
+                case "volume_down": for (int i = 0; i < 3; i++) am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_LOWER, AudioManager.FLAG_SHOW_UI); break;
+                case "mute": am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_TOGGLE_MUTE, AudioManager.FLAG_SHOW_UI); break;
+                case "play_pause": mediaKey(am, android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE); break;
+                case "youtube_search": {
+                    Intent i = new Intent(Intent.ACTION_SEARCH).setPackage("com.google.android.youtube.tv").putExtra("query", v)
+                            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    try { startActivity(i); }
+                    catch (Exception e) {
+                        startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/results?search_query="
+                                + Uri.encode(v))).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                    }
+                    break;
+                }
+                case "open_app": {
+                    String pkg = findPackage(v);
+                    if (pkg != null) {
+                        Intent i = getPackageManager().getLeanbackLaunchIntentForPackage(pkg);
+                        if (i == null) i = getPackageManager().getLaunchIntentForPackage(pkg);
+                        if (i != null) startActivity(i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                    }
+                    break;
+                }
+                default:   // home, back: bring Glass TV forward and let the page handle it
+                    startActivity(new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK
+                            | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT));
+                    js("window.onTvCommand && onTvCommand(" + org.json.JSONObject.quote(c.toString()) + ")");
+            }
+        } catch (Exception ignored) {}
+    }
+
+    private String findPackage(String name) {
+        String q = name.toLowerCase(Locale.ROOT).trim();
+        if (q.isEmpty()) return null;
+        android.content.pm.PackageManager pm = getPackageManager();
+        String best = null;
+        int bestScore = 0;
+        for (String cat : new String[]{Intent.CATEGORY_LEANBACK_LAUNCHER, Intent.CATEGORY_LAUNCHER}) {
+            for (android.content.pm.ResolveInfo r : pm.queryIntentActivities(new Intent(Intent.ACTION_MAIN).addCategory(cat), 0)) {
+                String label = String.valueOf(r.loadLabel(pm)).toLowerCase(Locale.ROOT);
+                int score = label.equals(q) ? 3 : label.startsWith(q) ? 2 : (label.contains(q) || q.contains(label)) ? 1 : 0;
+                if (score > bestScore) { bestScore = score; best = r.activityInfo.packageName; }
+            }
+        }
+        return best;
+    }
+
+    private static void mediaKey(AudioManager am, int code) {
+        am.dispatchMediaKeyEvent(new android.view.KeyEvent(android.view.KeyEvent.ACTION_DOWN, code));
+        am.dispatchMediaKeyEvent(new android.view.KeyEvent(android.view.KeyEvent.ACTION_UP, code));
+    }
 
     private void stopListening() {
         if (recognizer != null) try { recognizer.cancel(); } catch (Exception ignored) {}
@@ -375,6 +466,22 @@ public class MainActivity extends Activity {
         }
         @JavascriptInterface public void openUrl(String url) {
             open(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+        }
+        @JavascriptInterface public void setJarvis(String base, String pin) {
+            remoteBase = base == null ? "" : base.replaceAll("/$", "");
+            remotePin = pin == null ? "" : pin;
+            startRemote();
+        }
+        /** Jarvis remote control: volume and media keys. */
+        @JavascriptInterface public void tvKey(String action) {
+            AudioManager am = (AudioManager) getSystemService(AUDIO_SERVICE);
+            switch (action) {
+                case "volume_up": for (int i = 0; i < 3; i++) am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_RAISE, AudioManager.FLAG_SHOW_UI); break;
+                case "volume_down": for (int i = 0; i < 3; i++) am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_LOWER, AudioManager.FLAG_SHOW_UI); break;
+                case "mute": am.adjustStreamVolume(AudioManager.STREAM_MUSIC, AudioManager.ADJUST_TOGGLE_MUTE, AudioManager.FLAG_SHOW_UI); break;
+                case "play_pause": mediaKey(am, android.view.KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE); break;
+                default: break;
+            }
         }
         @JavascriptInterface public String deviceInfo() {
             return Build.MANUFACTURER + " " + Build.MODEL + " · Android " + Build.VERSION.RELEASE;

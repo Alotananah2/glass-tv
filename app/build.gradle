@@ -6,8 +6,8 @@ android {
         applicationId 'com.murdhi.glasstv'
         minSdk 24
         targetSdk 34
-        versionCode 5
-        versionName '1.4'
+        versionCode 6
+        versionName '1.5'
     }
     signingConfigs {
         // fixed key, so a new APK can be installed over the old one (adb install -r)
