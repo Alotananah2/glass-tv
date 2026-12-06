@@ -298,7 +298,7 @@ const TV = window.Android || {
 const BMIC={rec:null,stream:null,ctx:null,raf:0,
   fail(code){this.stop();window._fakeListening=false;window.onSpeechError&&onSpeechError(code)},
   async start(lang){
-    this.stop();
+    this.stop();this.peak=0;
     const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
     if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){this.fail("browser");return}
     try{this.stream=await navigator.mediaDevices.getUserMedia({audio:true})}
@@ -306,12 +306,13 @@ const BMIC={rec:null,stream:null,ctx:null,raf:0,
     try{const C=window.AudioContext||window.webkitAudioContext;this.ctx=new C();const a=this.ctx.createAnalyser();a.fftSize=512;
       this.ctx.createMediaStreamSource(this.stream).connect(a);const buf=new Float32Array(a.fftSize);
       const loop=()=>{a.getFloatTimeDomainData(buf);let r=0;for(const x of buf)r+=x*x;r=Math.sqrt(r/buf.length);
-        window.onLevel&&onLevel(Math.min(10,-2+r*140));this.raf=requestAnimationFrame(loop)};loop()}catch(e){}
+        const lv=Math.min(10,-2+r*140);this.peak=Math.max(this.peak||0,lv);window.onLevel&&onLevel(lv);this.raf=requestAnimationFrame(loop)};loop()}catch(e){}
     if(!SR){setTimeout(()=>{if(window._fakeListening)this.fail("no-recognizer")},4000);return}
     const rec=this.rec=new SR();rec.lang=lang||"en-US";rec.interimResults=true;rec.maxAlternatives=1;let got=false;
     rec.onresult=e=>{const r=e.results[e.results.length-1];const t=r[0].transcript;
       if(r.isFinal){got=true;window._fakeListening=false;this.stop();onSpeechResult(t)}else window.onSpeechPartial&&onSpeechPartial(t)};
-    rec.onerror=e=>{if(got)return;got=true;this.fail({"no-speech":"silence","not-allowed":"browser","network":"network","audio-capture":"no-mic"}[e.error]||e.error)};
+    rec.onerror=e=>{if(got)return;got=true;const c={"no-speech":"silence","not-allowed":"no-words","service-not-allowed":"no-words","network":"network","audio-capture":"no-mic"}[e.error]||e.error;
+      if(c==="no-words"){window._fakeListening=true;setTimeout(()=>{if(window._fakeListening)this.fail(this.peak>1.5?"mic-only":"silence")},4000);return}this.fail(c)};
     rec.onend=()=>{if(!got&&window._fakeListening){got=true;this.fail("silence")}};
     try{rec.start()}catch(e){this.fail("browser");return}
     this.to=setTimeout(()=>{if(!got&&window._fakeListening){got=true;this.fail("silence")}},9000);
@@ -769,7 +770,7 @@ window.onSpeechResult=t=>{
   JV.misses=0;jSend(t);
 };
 window.onSpeechError=e=>{
-  if(EAR.mode==="test"){SETUP.testing=false;EAR.mode="off";const h=document.getElementById("heard");if(h)h.textContent={"silence":"Heard nothing — is the mic plugged in?","no-match":"Heard sound, but no words — try again","no-permission":"Microphone not allowed — press Test again and allow it","no-recognizer":"This TV has no speech recognition (needs the Google app)","network":"Speech recognition needs the internet","no-mic":"No microphone found — plug one in","browser":"This browser page isn't allowed to use the microphone. The test works on the TV — or open index.html on your PC in Chrome"}[e]||("Mic problem: "+e);return}
+  if(EAR.mode==="test"){SETUP.testing=false;EAR.mode="off";const h=document.getElementById("heard");if(h)h.textContent={"silence":"Heard nothing — is the mic plugged in?","no-match":"Heard sound, but no words — try again","no-permission":"Microphone not allowed — press Test again and allow it","no-recognizer":"This TV has no speech recognition (needs the Google app)","network":"Speech recognition needs the internet","no-mic":"No microphone found — plug one in","mic-only":"Microphone works ✓ (the bar moved) — this browser just can't turn speech into words here","browser":"This browser page isn't allowed to use the microphone. The test works on the TV — or open index.html on your PC in Chrome"}[e]||("Mic problem: "+e);return}
   if(JV.partial){JV.partial.remove();JV.partial=null}
   if(EAR.mode==="wake"){EAR.mode="off";if(e==="no-permission"||e==="no-recognizer"){S.jWake=false;save();toast(e==="no-permission"?"Allow the microphone in Settings → Jarvis":"No speech recognition on this TV");wakeLoop();return}setTimeout(wakeLoop,e==="busy"?1200:e==="network"?3000:300);return}
   if(!JV.open||JV.state!=="listening")return;
