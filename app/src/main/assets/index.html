@@ -102,6 +102,38 @@
   #hub iframe{width:100%;height:100%;border:0;background:#111}
   #hub .hint{position:absolute;top:20px;right:30px;padding:10px 20px;border-radius:20px;font-size:18px}
 
+  /* FIRST-RUN SETUP */
+  #setup{display:flex;align-items:center;justify-content:center;background:rgba(3,10,16,.35)}
+  .sbox{width:1280px;min-height:760px;border-radius:44px;padding:60px 80px 50px;display:flex;flex-direction:column}
+  .sdots{display:flex;gap:10px;margin-bottom:34px}
+  .sdots i{width:44px;height:6px;border-radius:4px;background:rgba(255,255,255,.22)}
+  .sdots i.on{background:#fff}
+  .sbox h1{font-size:58px;font-weight:300;margin-bottom:12px}
+  .sbox .sub{font-size:26px;opacity:.72;margin-bottom:36px;line-height:1.4}
+  .opts{display:grid;gap:18px;flex:1;align-content:start}
+  .opt{display:flex;align-items:center;gap:22px;padding:24px 30px;border-radius:26px;background:rgba(255,255,255,.07);border:2px solid transparent;font-size:28px}
+  .opt .ic{font-size:40px;width:56px;text-align:center}
+  .opt .od{font-size:19px;opacity:.65;margin-top:4px}
+  .opt.picked{border-color:#7fe3ff;background:rgba(127,227,255,.14)}
+  .opt.picked::after{content:"✓";margin-left:auto;font-size:30px;color:#7fe3ff}
+  .opt.focus{transform:scale(1.02);background:rgba(255,255,255,.2)}
+  .scenes{grid-template-columns:repeat(4,1fr)}
+  .scene{height:210px;border-radius:24px;overflow:hidden;position:relative;border:3px solid transparent}
+  .scene svg{width:100%;height:100%}
+  .scene span{position:absolute;bottom:12px;left:16px;font-size:22px;text-shadow:0 2px 8px rgba(0,0,0,.6)}
+  .scene.picked{border-color:#7fe3ff}
+  .favs2{grid-template-columns:repeat(5,1fr);gap:14px}
+  .favs2 .opt{flex-direction:column;gap:8px;padding:18px 10px;font-size:19px;text-align:center}
+  .favs2 .opt img,.favs2 .opt .ph{width:72px;height:72px;margin:0;border-radius:18px}
+  .favs2 .opt.picked::after{position:absolute;margin:0;top:6px;right:12px;font-size:24px}
+  .favs2 .opt{position:relative}
+  .snav{display:flex;justify-content:space-between;align-items:center;margin-top:34px}
+  .sbtn{padding:18px 46px;border-radius:40px;font-size:26px;background:rgba(255,255,255,.12)}
+  .sbtn.primary{background:#fff;color:#0b1a20;font-weight:600}
+  .sbtn.focus{transform:scale(1.06)}
+  .meter{height:16px;border-radius:10px;background:rgba(255,255,255,.12);overflow:hidden;margin-top:18px}
+  .meter i{display:block;height:100%;width:0;background:linear-gradient(90deg,#38c172,#7fe3ff);transition:width .1s}
+  #heard{font-size:30px;margin-top:16px;min-height:42px}
   /* JARVIS */
   #jarvis{display:flex;flex-direction:column;align-items:center;padding-top:70px;background:radial-gradient(60% 60% at 50% 40%,rgba(4,30,48,.55),rgba(2,8,14,.86))}
   .jorb{width:300px;height:300px;position:relative;margin-bottom:26px}
@@ -165,6 +197,8 @@
   <iframe id="hubframe" src="about:blank"></iframe>
   <div class="hint glass">Press Back to return</div>
 </section>
+
+<section class="view" id="setup"><div class="sbox glass" id="sbox"></div></section>
 
 <section class="view" id="jarvis">
   <div class="jorb" id="jorb"><div class="core"></div></div>
@@ -326,7 +360,7 @@ function renderHome(){
     row.innerHTML=`<div class="glass" style="padding:22px 34px;border-radius:26px;font-size:24px;text-align:center;max-width:1200px">No apps found yet<div style="font-size:18px;opacity:.75;margin-top:8px">${why}${appsError?" · "+appsError:""}</div></div>`;
   }else row.innerHTML=S.favs.map(p=>tileHTML(app(p))).join("");
   setTimeout(fillPics,50);
-  document.getElementById("quick").innerHTML=QUICK.map(q=>`<div class="qb glass f" data-q="${q.id}"><svg viewBox="0 0 24 24">${ICONS[q.ic]}</svg>${q.label}</div>`).join("");
+  document.getElementById("quick").innerHTML=QUICK.filter(q=>!(q.id==="jarvis"&&S.micMode==="off")).map(q=>`<div class="qb glass f" data-q="${q.id}"><svg viewBox="0 0 24 24">${ICONS[q.ic]}</svg>${q.label}</div>`).join("");
 }
 function renderAll(){document.getElementById("grid").innerHTML=APPS.map(tileHTML).join("");fillPics()}
 
@@ -378,7 +412,7 @@ function show(v){
   setTimeout(()=>{const keep=lastFocus[v];focus(keep&&document.body.contains(keep)?keep:firstIn(v))},30);
 }
 const firstIn=v=>{const e=document.querySelector(`#${v} .f`);return e};
-window.onBack=()=>{if(saverOn){stopSaver();return}if(VIEW==="jarvis"){closeJarvis();return}if(VIEW!=="home")show("home");else focus(firstIn("home"))};
+window.onBack=()=>{if(saverOn){stopSaver();return}if(VIEW==="setup"){if(SETUP.i>0)ACTIONS.sBack();return}if(VIEW==="jarvis"){closeJarvis();return}if(VIEW!=="home")show("home");else focus(firstIn("home"))};
 window.onJarvisKey=()=>{stopSaver();if(VIEW==="jarvis")jTap();else openJarvis()};
 window.onPauseTV=()=>{if(JV.open)closeJarvis(true);EAR.mode="off"};
 window.onHomePressed=()=>{stopSaver();show("home");focus(firstIn("home"))};
@@ -482,7 +516,7 @@ function renderPanel(){
     h=`<h2>JARVIS</h2>`+pick("jAddr","Jarvis address",jBase()||"Not set","The Jarvis bridge on your PC (port 8781). Filled in from Home Hub if empty.")+
       pick("jPin","PIN",S.jPin?"••••••":"Not set","Shown in the Jarvis bridge window on your PC")+
       pick("jLang","Language you'll speak",S.jLang==="ar-KW"?"العربية":"English")+
-      tog("jWake","Hands-free: say “Jarvis”","Listens on the TV microphone while the home screen is open")+
+      pick("jMicMode","Microphone",({wake:"Hands-free",button:"Jarvis button only",off:"Off"})[S.micMode||"button"],"Hands-free = say “Jarvis” on the home screen")+
       `<div class="row f" data-act="jMic"><div><div class="t">Microphone permission</div><div class="d">${TV.hasMic&&TV.hasMic()?"Allowed ✓":"Not allowed yet — press OK"}</div></div><div class="v">›</div></div>`+
       `<div class="row f" data-act="jTest"><div><div class="t">Test Jarvis</div><div class="d">${S.jInfo||"—"}</div></div><div class="v">›</div></div>`;
   }else if(navSel==="hub"){
@@ -491,6 +525,7 @@ function renderPanel(){
   }else{
     h=`<h2>ABOUT</h2><div class="row"><div class="t">Glass TV</div><div class="v">1.2</div></div><div class="row"><div class="t">Device</div><div class="v">${TV.deviceInfo()}</div></div><div class="row"><div class="t">Apps</div><div class="v" style="font-size:18px">${TV.diag?TV.diag():""}</div></div>`+
       `<div class="row f" data-act="reload"><div class="t">Reload launcher</div><div class="v">›</div></div>`+
+      `<div class="row f" data-act="rerunSetup"><div><div class="t">Run setup again</div><div class="d">Language, wallpaper, apps, Jarvis, microphone…</div></div><div class="v">›</div></div>`+
       `<div class="row f" data-act="reset"><div><div class="t">Restore Home</div><div class="d">Reset every setting to default</div></div><div class="v">›</div></div>`;
   }
   p.innerHTML=h;
@@ -500,6 +535,8 @@ const ACTIONS={
   jPin(el){const v=prompt("Jarvis PIN:",S.jPin||"");if(v!==null){S.jPin=v.trim();save();renderPanel()}},
   jLang(el){S.jLang=S.jLang==="ar-KW"?"en-US":"ar-KW";save();renderPanel()},
   jMic(){TV.askMic&&TV.askMic()},
+  jMicMode(el){const o=["button","wake","off"];S.micMode=o[(o.indexOf(S.micMode||"button")+1)%o.length];S.jWake=S.micMode==="wake";save();renderHome();renderPanel();wakeLoop()},
+  rerunSetup(){openSetup()},
   async jTest(){try{const j=await jreq("/ping",null,6000);S.jInfo="Connected ✓ OpenClaw: "+j.openclaw;}catch(e){S.jInfo="Can't reach Jarvis: "+e.message}save();renderPanel();toast(S.jInfo)},
   tog(el){S[el.dataset.key]=!S[el.dataset.key];save();wakeLoop();el.querySelector(".sw").classList.toggle("on",S[el.dataset.key]);applyWall();tick()},
   fav(el){const p=el.dataset.p,i=S.favs.indexOf(p);if(i>=0)S.favs.splice(i,1);else S.favs.push(p);save();el.classList.toggle("on",i<0);renderHome()},
@@ -583,15 +620,16 @@ async function jSend(text){
 /* the microphone: one recognizer, used for both the wake word and conversations */
 const WAKE=/^\s*(hey\s+|ok\s+|hi\s+)?(jarvis|jarvez|travis|jervis|جارفس|جارفيس|جارڤس|يا جارفس)[\s,.!؟]*/i;
 function wakeLoop(){
-  const want=S.jWake&&VIEW==="home"&&!JV.open&&!saverOn;
+  const want=S.jWake&&S.micMode!=="off"&&S.micMode!=="button"&&VIEW==="home"&&!JV.open&&!saverOn;
   document.getElementById("wakeDot").classList.toggle("on",!!want);
   if(want&&EAR.mode!=="wake"){EAR.mode="wake";TV.listen(jLang())}
   if(!want&&EAR.mode==="wake"){EAR.mode="off";TV.stopListen&&TV.stopListen()}
 }
 window.onSpeechReady=()=>{};
-window.onLevel=db=>{if(EAR.mode==="talk"&&JV.state==="listening"){document.querySelector("#jorb .core").style.transform="scale("+(1+Math.max(0,Math.min(10,db))/40)+")"}};
+window.onLevel=db=>{if(EAR.mode==="test"){const m=document.getElementById("mlevel");if(m)m.style.width=Math.max(0,Math.min(100,(db+2)*9))+"%";return}if(EAR.mode==="talk"&&JV.state==="listening"){document.querySelector("#jorb .core").style.transform="scale("+(1+Math.max(0,Math.min(10,db))/40)+")"}};
 window.onSpeechPartial=t=>{if(EAR.mode!=="talk")return;if(!JV.partial)JV.partial=jAdd("you",t);else JV.partial.textContent=t;JV.partial.style.opacity=.6};
 window.onSpeechResult=t=>{
+  if(EAR.mode==="test"){SETUP.testing=false;EAR.mode="off";const h=document.getElementById("heard");if(h)h.textContent=t?("Heard: “"+t+"” ✓"):"Didn't catch anything — try again closer to the mic";return}
   if(JV.partial){JV.partial.remove();JV.partial=null}
   document.querySelector("#jorb .core").style.transform="";
   t=(t||"").trim();
@@ -606,6 +644,7 @@ window.onSpeechResult=t=>{
   JV.misses=0;jSend(t);
 };
 window.onSpeechError=e=>{
+  if(EAR.mode==="test"){SETUP.testing=false;EAR.mode="off";const h=document.getElementById("heard");if(h)h.textContent={"silence":"Heard nothing — is the mic plugged in?","no-match":"Heard sound, but no words — try again","no-permission":"Microphone not allowed — press Test again and allow it","no-recognizer":"This TV has no speech recognition (needs the Google app)","network":"Speech recognition needs the internet"}[e]||("Mic problem: "+e);return}
   if(JV.partial){JV.partial.remove();JV.partial=null}
   if(EAR.mode==="wake"){EAR.mode="off";if(e==="no-permission"||e==="no-recognizer"){S.jWake=false;save();toast(e==="no-permission"?"Allow the microphone in Settings → Jarvis":"No speech recognition on this TV");wakeLoop();return}setTimeout(wakeLoop,e==="busy"?1200:e==="network"?3000:300);return}
   if(!JV.open||JV.state!=="listening")return;
@@ -616,6 +655,72 @@ window.onSpeechError=e=>{
 };
 window.onMicPermission=ok=>{toast(ok?"Microphone allowed ✓":"Microphone not allowed");if(navSel==="jarvis"&&VIEW==="settings")renderPanel();wakeLoop()};
 
+/* ---------- FIRST-RUN SETUP ---------- */
+const SETUP={i:0,testing:false};
+const STEPS=["welcome","lang","wall","clock","apps","hub","jarvis","mic","saver","done"];
+const MICMODES=[
+  ["wake","🎙️","Hands-free","Say “Jarvis …” any time the home screen is open. Uses the TV microphone or a USB mic."],
+  ["button","🔘","Jarvis button only","The mic only listens after you press the Jarvis button (or the remote's mic button)."],
+  ["off","🚫","Microphone off","Never listen. Jarvis is hidden from the home screen."]];
+function sOpt(act,val,ic,title,desc,picked){return `<div class="opt f ${picked?"picked":""}" data-act="${act}" data-v="${val}"><div class="ic">${ic}</div><div><div>${title}</div>${desc?`<div class="od">${desc}</div>`:""}</div></div>`}
+function renderSetup(){
+  const k=STEPS[SETUP.i],box=document.getElementById("sbox");
+  const same=SETUP.step===SETUP.i&&cur&&box.contains(cur)?`[data-act="${cur.dataset.act}"]`+(cur.dataset.v!==undefined?`[data-v="${cur.dataset.v}"]`:""):null;SETUP.step=SETUP.i;
+  let h=`<div class="sdots">${STEPS.map((_,n)=>`<i class="${n<=SETUP.i?"on":""}"></i>`).join("")}</div>`;
+  if(k==="welcome"){h+=`<h1>Welcome to Glass TV</h1><div class="sub">Let's set up your TV in a minute. Use the arrows and OK on your remote.<br>You can change everything later in Settings.</div>
+    <div class="opts">${sOpt("sNext","","✨","Start setup","About 9 quick steps",false)}${sOpt("sSkipAll","","⏭️","Skip — use the defaults","",false)}</div>`}
+  if(k==="lang"){h+=`<h1>Your language</h1><div class="sub">Which language will you speak to Jarvis in?</div>
+    <div class="opts">${sOpt("sLang","en-US","🇬🇧","English","Jarvis answers with a British voice",jLang()==="en-US")}${sOpt("sLang","ar-KW","🇰🇼","العربية","Kuwaiti Arabic",jLang()==="ar-KW")}</div>`}
+  if(k==="wall"){h+=`<h1>Pick a wallpaper</h1><div class="sub">It moves slowly, like a live photo.</div>
+    <div class="opts scenes">${Object.entries(SCENES).map(([key,sc])=>`<div class="scene f ${S.wallpaper===key?"picked":""}" data-act="sWall" data-v="${key}">${drawScene(key)}<span>${sc.name}</span></div>`).join("")}</div>
+    <div class="opts" style="margin-top:18px">${sOpt("sTog","motion","🌊","Moving wallpaper","",S.motion)}</div>`}
+  if(k==="clock"){h+=`<h1>The clock</h1><div class="sub">How should the time look?</div>
+    <div class="opts">${sOpt("sClock","24","🕐","24-hour — "+timeStr2(true),"",S.h24)}${sOpt("sClock","12","🕐","12-hour — "+timeStr2(false),"",!S.h24)}${sOpt("sTog","seconds","⏱️","Show seconds","",S.seconds)}${sOpt("sTog","showDate","📅","Show the date","",S.showDate)}</div>`}
+  if(k==="apps"){h+=`<h1>Your favourite apps</h1><div class="sub">These sit on the home screen. Pick up to 6.</div>
+    <div class="opts favs2">${APPS.slice(0,20).map(a=>{const p=PIC[a.pkg]||"";return `<div class="opt f ${S.favs.includes(a.pkg)?"picked":""}" data-act="sFav" data-v="${a.pkg}">${p[0]?`<img src="${p.slice(1)}">`:`<div class="ph">${a.label[0]}</div>`}<div>${a.label}</div></div>`}).join("")}</div>`}
+  if(k==="hub"){h+=`<h1>Home Hub</h1><div class="sub">Your network dashboard on the PC. It shows who's online on the home screen.</div>
+    <div class="opts">${sOpt("hubUrl","","🖥️","PC address: "+(S.hubUrl||"not set"),"Shown in the Home Hub window, e.g. http://192.168.118.136:8780",false)}${sOpt("sHubTest","","🔌","Test connection",hubInfo||"—",!!hubInfo)}${sOpt("sNext","","⏭️","Skip — I don't use Home Hub","",false)}</div>`}
+  if(k==="jarvis"){h+=`<h1>Jarvis</h1><div class="sub">Your assistant on the PC. Enter the PIN from the Jarvis bridge window.</div>
+    <div class="opts">${sOpt("jAddr","","🧠","Address: "+(jBase()||"not set"),"Filled in from Home Hub if empty",false)}${sOpt("jPin","","🔑","PIN: "+(S.jPin?"••••••":"not set"),"",!!S.jPin)}${sOpt("sJTest","","🔌","Test Jarvis",S.jInfo||"—",/✓/.test(S.jInfo||""))}</div>`}
+  if(k==="mic"){const mm=S.micMode||"button";h+=`<h1>The microphone</h1><div class="sub">What should the microphone do?</div>
+    <div class="opts">${MICMODES.map(([v,ic,t,d])=>sOpt("sMic",v,ic,t,d,mm===v)).join("")}
+    ${mm!=="off"?sOpt("sMicTest","","🧪","Test the microphone",(TV.hasMic&&TV.hasMic())?"Press OK and say something":"Press OK — the TV will ask to allow the microphone",false)+`<div><div class="meter"><i id="mlevel"></i></div><div id="heard"></div></div>`:""}</div>`}
+  if(k==="saver"){h+=`<h1>Screensaver</h1><div class="sub">When nothing happens, show the wallpaper and the clock after…</div>
+    <div class="opts" style="grid-template-columns:repeat(3,1fr)">${[[2,"2 min"],[5,"5 min"],[10,"10 min"],[15,"15 min"],[30,"30 min"],[0,"Never"]].map(([v,l])=>sOpt("sSaver",v,"🌙",l,"",S.saverMin===v)).join("")}</div>`}
+  if(k==="done"){h+=`<h1>All set ✓</h1><div class="sub">Tip: to make Glass TV open when you press Home, follow “Step C” in the guide on GitHub.<br>${(S.micMode||"button")==="wake"?"Say “Jarvis” any time on the home screen.":(S.micMode||"button")==="button"?"Press the Jarvis button to talk to Jarvis.":""}</div>
+    <div class="opts">${sOpt("sFinish","","🏠","Go to my home screen","",false)}</div>`}
+  const first=SETUP.i===0,last=k==="done";
+  h+=`<div class="snav">${first?"<span></span>":`<div class="sbtn f" data-act="sBack">‹ Back</div>`}${last||first?"":`<div class="sbtn primary f" data-act="sNext">Next ›</div>`}</div>`;
+  box.innerHTML=h;
+  focus((same&&box.querySelector(same))||box.querySelector(".f.picked")||box.querySelector(".f"));
+}
+function timeStr2(h24){const d=new Date();let h=d.getHours();if(!h24)h=h%12||12;return String(h).padStart(2,"0")+":"+String(d.getMinutes()).padStart(2,"0")+(h24?"":d.getHours()<12?" AM":" PM")}
+function openSetup(){SETUP.i=0;show("setup");renderSetup()}
+function stopMicTest(){if(SETUP.testing){SETUP.testing=false;EAR.mode="off";TV.stopListen&&TV.stopListen()}}
+Object.assign(ACTIONS,{
+  sNext(){stopMicTest();if(SETUP.i<STEPS.length-1){SETUP.i++;renderSetup()}},
+  sBack(){stopMicTest();if(SETUP.i>0){SETUP.i--;renderSetup()}},
+  sSkipAll(){S.micMode=S.micMode||"button";ACTIONS.sFinish()},
+  sFinish(){stopMicTest();S.setupDone=true;S.jWake=(S.micMode==="wake");save();applyWall();renderHome();tick();show("home");toast("Welcome home ✨")},
+  sLang(el){S.jLang=el.dataset.v;save();renderSetup()},
+  sWall(el){S.wallpaper=el.dataset.v;save();applyWall();renderSetup()},
+  sTog(el){S[el.dataset.v]=!S[el.dataset.v];save();applyWall();tick();renderSetup()},
+  sClock(el){S.h24=el.dataset.v==="24";save();tick();renderSetup()},
+  sFav(el){const p=el.dataset.v,i=S.favs.indexOf(p);if(i>=0)S.favs.splice(i,1);else{if(S.favs.length>=6){toast("Up to 6 — remove one first");return}S.favs.push(p)}save();renderHome();el.classList.toggle("picked",i<0)},
+  async sHubTest(){await pollHub();renderSetup();toast(hubInfo?"Connected: "+hubInfo:"Can't reach Home Hub")},
+  async sJTest(){await ACTIONS.jTest();renderSetup()},
+  sMic(el){stopMicTest();S.micMode=el.dataset.v;S.jWake=false;save();renderSetup()},
+  sMicTest(){
+    if(TV.hasMic&&!TV.hasMic()){TV.askMic&&TV.askMic();return}
+    stopMicTest();SETUP.testing=true;EAR.mode="test";document.getElementById("heard").textContent="Listening… say something";TV.listen(jLang())},
+  sSaver(el){S.saverMin=+el.dataset.v;save();renderSetup()}
+});
+// the settings screen's address/PIN pickers also refresh the setup page when it is open
+const _jAddr=ACTIONS.jAddr,_jPin=ACTIONS.jPin,_hubUrl=ACTIONS.hubUrl;
+ACTIONS.jAddr=el=>{_jAddr(el);if(VIEW==="setup")renderSetup()};
+ACTIONS.jPin=el=>{_jPin(el);if(VIEW==="setup")renderSetup()};
+ACTIONS.hubUrl=el=>{Promise.resolve(_hubUrl(el)).then(()=>{if(VIEW==="setup")renderSetup()})};
+
 /* ---------- toast ---------- */
 let tt;function toast(m){const t=document.getElementById("toast");t.textContent=m;t.classList.add("on");clearTimeout(tt);tt=setTimeout(()=>t.classList.remove("on"),2600)}
 window.toast=toast;
@@ -623,7 +728,7 @@ window.toast=toast;
 /* ---------- start ---------- */
 applyWall();loadApps();renderHome();tick();
 setInterval(tick,1000);pollHub();setInterval(pollHub,30000);
-setTimeout(()=>focus(firstIn("home")),60);
+setTimeout(()=>{if(!S.setupDone)openSetup();else focus(firstIn("home"))},60);
 </script>
 </body>
 </html>
