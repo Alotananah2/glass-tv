@@ -1,6 +1,16 @@
 package com.murdhi.glasstv;
 
+import android.Manifest;
 import android.app.Activity;
+import android.media.AudioAttributes;
+import android.media.AudioManager;
+import android.media.MediaPlayer;
+import android.speech.RecognitionListener;
+import android.speech.RecognizerIntent;
+import android.speech.SpeechRecognizer;
+import android.speech.tts.TextToSpeech;
+import android.speech.tts.UtteranceProgressListener;
+import android.speech.tts.Voice;
 import android.content.BroadcastReceiver;
 import android.content.Context;
 import android.content.Intent;
@@ -31,7 +41,9 @@ import org.json.JSONObject;
 
 import java.io.ByteArrayOutputStream;
 import java.util.HashMap;
+import java.util.ArrayList;
 import java.util.HashSet;
+import java.util.Locale;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -43,6 +55,12 @@ import java.util.Set;
 public class MainActivity extends Activity {
 
     private WebView web;
+    // ---- Jarvis on the TV: ears, voice, player
+    private SpeechRecognizer recognizer;
+    private TextToSpeech tts;
+    private boolean ttsReady = false;
+    private MediaPlayer player;
+    private AudioManager audio;
     private final Map<String, String> iconCache = new HashMap<>();
     private volatile String lastError = "";
     private volatile int lastTv = -1, lastPhone = -1;
@@ -82,6 +100,17 @@ public class MainActivity extends Activity {
         web.loadUrl("file:///android_asset/index.html");
         web.requestFocus();
 
+        audio = (AudioManager) getSystemService(AUDIO_SERVICE);
+        TextToSpeech.OnInitListener init = st -> {
+            ttsReady = st == TextToSpeech.SUCCESS;
+            if (ttsReady) tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
+                @Override public void onStart(String id) {}
+                @Override public void onDone(String id) { js("window.onSpeakDone && onSpeakDone()"); }
+                @Override public void onError(String id) { js("window.onSpeakDone && onSpeakDone()"); }
+            });
+        };
+        tts = new TextToSpeech(this, init, "com.google.android.tts");
+
         IntentFilter f = new IntentFilter();
         f.addAction(Intent.ACTION_PACKAGE_ADDED);
         f.addAction(Intent.ACTION_PACKAGE_REMOVED);
@@ -96,7 +125,109 @@ public class MainActivity extends Activity {
         if (web != null) { web.requestFocus(); js("window.onResumeTV && window.onResumeTV()"); }
     }
 
+    @Override protected void onPause() {
+        super.onPause();
+        stopListening();
+        js("window.onPauseTV && window.onPauseTV()");
+    }
+
+    @Override public void onRequestPermissionsResult(int code, String[] perms, int[] res) {
+        boolean ok = res.length > 0 && res[0] == PackageManager.PERMISSION_GRANTED;
+        js("window.onMicPermission && onMicPermission(" + ok + ")");
+    }
+
+    private static String q(String s) { return JSONObject.quote(s == null ? "" : s); }
+
+    private void stopListening() {
+        if (recognizer != null) try { recognizer.cancel(); } catch (Exception ignored) {}
+    }
+
+    private void startListening(String lang) {
+        if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 7);
+            js("window.onSpeechError && onSpeechError('no-permission')");
+            return;
+        }
+        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+            js("window.onSpeechError && onSpeechError('no-recognizer')");
+            return;
+        }
+        if (recognizer == null) {
+            recognizer = SpeechRecognizer.createSpeechRecognizer(this);
+            recognizer.setRecognitionListener(new RecognitionListener() {
+                @Override public void onReadyForSpeech(Bundle p) { js("window.onSpeechReady && onSpeechReady()"); }
+                @Override public void onBeginningOfSpeech() {}
+                @Override public void onRmsChanged(float db) { js("window.onLevel && onLevel(" + db + ")"); }
+                @Override public void onBufferReceived(byte[] b) {}
+                @Override public void onEndOfSpeech() {}
+                @Override public void onError(int e) {
+                    String n = e == SpeechRecognizer.ERROR_NO_MATCH ? "no-match" : e == SpeechRecognizer.ERROR_SPEECH_TIMEOUT ? "silence"
+                            : (e == SpeechRecognizer.ERROR_NETWORK || e == SpeechRecognizer.ERROR_NETWORK_TIMEOUT) ? "network"
+                            : e == SpeechRecognizer.ERROR_RECOGNIZER_BUSY ? "busy" : e == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS ? "no-permission"
+                            : e == SpeechRecognizer.ERROR_CLIENT ? "client" : "error-" + e;
+                    js("window.onSpeechError && onSpeechError(" + q(n) + ")");
+                }
+                @Override public void onResults(Bundle r) {
+                    ArrayList<String> l = r.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+                    js("window.onSpeechResult && onSpeechResult(" + q(l != null && !l.isEmpty() ? l.get(0) : "") + ")");
+                }
+                @Override public void onPartialResults(Bundle r) {
+                    ArrayList<String> l = r.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION);
+                    if (l != null && !l.isEmpty()) js("window.onSpeechPartial && onSpeechPartial(" + q(l.get(0)) + ")");
+                }
+                @Override public void onEvent(int t, Bundle p) {}
+            });
+        }
+        Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+        i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+        i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, lang);
+        i.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
+        i.putExtra(RecognizerIntent.EXTRA_SPEECH_INPUT_COMPLETE_SILENCE_LENGTH_MILLIS, 1400);
+        i.putExtra(RecognizerIntent.EXTRA_CALLING_PACKAGE, getPackageName());
+        try { recognizer.cancel(); recognizer.startListening(i); }
+        catch (Exception e) { js("window.onSpeechError && onSpeechError('start-failed')"); }
+    }
+
+    private Voice pickVoice(String lang) {
+        if (tts == null || tts.getVoices() == null) return null;
+        boolean ar = lang.startsWith("ar");
+        String[] prefs = ar ? new String[]{"ar-xa-x-ard", "ar-xa-x-arc", "ar"} : new String[]{"en-gb-x-rjs", "en-gb-x-gbd", "en-gb-x-gbb", "en-gb"};
+        Voice best = null; int bestScore = -1;
+        for (Voice v : tts.getVoices()) {
+            String n = v.getName().toLowerCase(Locale.ROOT), loc = v.getLocale().toLanguageTag().toLowerCase(Locale.ROOT);
+            if (ar ? !loc.startsWith("ar") : !loc.startsWith("en")) continue;
+            if (v.getFeatures() != null && v.getFeatures().contains(TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED)) continue;
+            int score = 0;
+            for (int k = 0; k < prefs.length; k++) if (n.startsWith(prefs[k]) || loc.startsWith(prefs[k])) { score = 100 - k * 10; break; }
+            if (n.contains("network")) score += 3;
+            if (score > bestScore) { bestScore = score; best = v; }
+        }
+        return best;
+    }
+
+    private void stopPlayer() {
+        if (player != null) { try { player.stop(); } catch (Exception ignored) {} try { player.release(); } catch (Exception ignored) {} player = null; }
+    }
+
+    private void playUrl(String url) {
+        stopPlayer();
+        try {
+            MediaPlayer mp = new MediaPlayer();
+            mp.setAudioAttributes(new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)
+                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH).build());
+            mp.setDataSource(url);
+            mp.setOnPreparedListener(MediaPlayer::start);
+            mp.setOnCompletionListener(m -> { stopPlayer(); js("window.onSpeakDone && onSpeakDone()"); });
+            mp.setOnErrorListener((m, w, e) -> { stopPlayer(); js("window.onPlayError && onPlayError()"); return true; });
+            player = mp;
+            mp.prepareAsync();
+        } catch (Exception e) { stopPlayer(); js("window.onPlayError && onPlayError()"); }
+    }
+
     @Override protected void onDestroy() {
+        stopPlayer();
+        if (recognizer != null) recognizer.destroy();
+        if (tts != null) tts.shutdown();
         try { unregisterReceiver(pkgReceiver); } catch (Exception ignored) {}
         super.onDestroy();
     }
@@ -119,6 +250,11 @@ public class MainActivity extends Activity {
             KeyEvent enter = new KeyEvent(e.getDownTime(), e.getEventTime(), e.getAction(),
                     KeyEvent.KEYCODE_ENTER, e.getRepeatCount(), e.getMetaState());
             return web.dispatchKeyEvent(enter);
+        }
+        if ((k == KeyEvent.KEYCODE_SEARCH || k == KeyEvent.KEYCODE_VOICE_ASSIST || k == KeyEvent.KEYCODE_ASSIST
+                || k == KeyEvent.KEYCODE_PROG_RED) ) {
+            if (e.getAction() == KeyEvent.ACTION_UP) js("window.onJarvisKey && window.onJarvisKey()");
+            return true;
         }
         if (k == KeyEvent.KEYCODE_MENU && e.getAction() == KeyEvent.ACTION_UP) {
             js("window.onMenu && window.onMenu()");
@@ -243,6 +379,31 @@ public class MainActivity extends Activity {
         @JavascriptInterface public String deviceInfo() {
             return Build.MANUFACTURER + " " + Build.MODEL + " · Android " + Build.VERSION.RELEASE;
         }
+        // ---- Jarvis
+        @JavascriptInterface public void listen(String lang) { runOnUiThread(() -> startListening(lang)); }
+        @JavascriptInterface public void stopListen() { runOnUiThread(MainActivity.this::stopListening); }
+        @JavascriptInterface public boolean speak(String text, String lang) {
+            if (!ttsReady) return false;
+            Voice v = pickVoice(lang);
+            if (v != null) tts.setVoice(v); else tts.setLanguage(lang.startsWith("ar") ? new Locale("ar") : Locale.UK);
+            tts.setPitch(lang.startsWith("ar") ? 0.95f : 0.92f);
+            tts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "j" + System.currentTimeMillis());
+            return true;
+        }
+        @JavascriptInterface public void stopSpeaking() { if (tts != null) tts.stop(); runOnUiThread(MainActivity.this::stopPlayer); }
+        @JavascriptInterface public void play(String url) { runOnUiThread(() -> playUrl(url)); }
+        @JavascriptInterface public boolean hasMic() { return checkSelfPermission(Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED; }
+        @JavascriptInterface public void askMic() { runOnUiThread(() -> requestPermissions(new String[]{Manifest.permission.RECORD_AUDIO}, 7)); }
+        @JavascriptInterface public void quietBeeps(boolean on) {
+            runOnUiThread(() -> {
+                try {
+                    int dir = on ? AudioManager.ADJUST_MUTE : AudioManager.ADJUST_UNMUTE;
+                    audio.adjustStreamVolume(AudioManager.STREAM_NOTIFICATION, dir, 0);
+                    audio.adjustStreamVolume(AudioManager.STREAM_SYSTEM, dir, 0);
+                } catch (Exception ignored) {}
+            });
+        }
+
         @JavascriptInterface public void reload() {
             runOnUiThread(() -> web.reload());
         }

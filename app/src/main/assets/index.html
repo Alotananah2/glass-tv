@@ -102,6 +102,29 @@
   #hub iframe{width:100%;height:100%;border:0;background:#111}
   #hub .hint{position:absolute;top:20px;right:30px;padding:10px 20px;border-radius:20px;font-size:18px}
 
+  /* JARVIS */
+  #jarvis{display:flex;flex-direction:column;align-items:center;padding-top:70px;background:radial-gradient(60% 60% at 50% 40%,rgba(4,30,48,.55),rgba(2,8,14,.86))}
+  .jorb{width:300px;height:300px;position:relative;margin-bottom:26px}
+  .jorb .core{position:absolute;inset:18%;border-radius:50%;background:radial-gradient(circle,#fff 0,#bff4ff 14%,#3ad7ff 34%,#0a6fa8 62%,#062a44 100%);box-shadow:0 0 80px #3ad7ffaa,0 0 180px #1a8fd055;transition:transform .12s}
+  .jorb::before,.jorb::after{content:"";position:absolute;border-radius:50%;border:2px solid transparent}
+  .jorb::before{inset:4%;border-top-color:#64e1ff;border-bottom-color:#64e1ff;animation:jspin 6s linear infinite}
+  .jorb::after{inset:10%;border:2px dashed #64e1ff77;animation:jspin 14s linear infinite reverse}
+  .jorb.thinking .core{animation:jspin 1.4s linear infinite;filter:hue-rotate(40deg)}
+  .jorb.speaking .core{animation:jtalk .45s ease-in-out infinite alternate}
+  .jorb.listening{animation:jbreath 1.6s ease-in-out infinite}
+  @keyframes jspin{to{transform:rotate(360deg)}}
+  @keyframes jtalk{from{transform:scale(.96)}to{transform:scale(1.07)}}
+  @keyframes jbreath{50%{transform:scale(1.04)}}
+  #jname{font-size:56px;font-weight:600;letter-spacing:16px}
+  #jstatus{font-size:28px;opacity:.75;margin-top:8px;min-height:36px}
+  #jlog{width:1300px;margin-top:30px;display:flex;flex-direction:column;gap:14px;max-height:420px;overflow:hidden;justify-content:flex-end}
+  .jm{max-width:78%;padding:16px 24px;border-radius:26px;font-size:26px;line-height:1.35;unicode-bidi:plaintext}
+  .jm.you{align-self:flex-end;background:rgba(44,107,237,.85)}
+  .jm.ai{align-self:flex-start}
+  .jm.note{align-self:center;background:none;opacity:.6;font-size:20px}
+  #jhint{position:absolute;bottom:40px;font-size:20px;opacity:.55}
+  #wakeDot{position:absolute;top:52px;left:60px;padding:10px 18px;border-radius:30px;font-size:18px;display:none}
+  #wakeDot.on{display:block}
   #toast{position:fixed;bottom:60px;left:50%;transform:translateX(-50%) translateY(40px);padding:16px 30px;border-radius:30px;font-size:22px;opacity:0;transition:.3s;z-index:30}
   #toast.on{opacity:1;transform:translateX(-50%)}
 </style>
@@ -143,6 +166,15 @@
   <div class="hint glass">Press Back to return</div>
 </section>
 
+<section class="view" id="jarvis">
+  <div class="jorb" id="jorb"><div class="core"></div></div>
+  <div id="jname">JARVIS</div>
+  <div id="jstatus">Starting…</div>
+  <div id="jlog"></div>
+  <div id="jhint">OK — talk / interrupt &nbsp;·&nbsp; Back — close</div>
+</section>
+<div id="wakeDot" class="glass">🎙️ Say “Jarvis”</div>
+
 <div id="saver"><div class="box"><div id="sclock"></div><div id="sdate"></div><div id="sinfo"></div></div></div>
 <div id="toast" class="glass"></div>
 
@@ -156,8 +188,12 @@ const TV = window.Android || {
     return "I"+"data:image/svg+xml,"+encodeURIComponent(`<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><rect width='100' height='100' rx='22' fill='${this._c[i]}'/><text x='50' y='64' font-size='42' text-anchor='middle' fill='white' font-family='Arial' font-weight='bold'>${l[0]}</text></svg>`)},
   diag(){return "Browser preview"},
   launch(p){toast("Would open "+p)}, openTvSettings(){toast("Would open TV settings")}, openWifiSettings(){toast("Would open Wi-Fi settings")},
-  openAppInfo(p){toast("App info "+p)}, openUrl(u){toast(u)}, deviceInfo(){return "Browser preview"}, reload(){location.reload()}
+  openAppInfo(p){toast("App info "+p)}, openUrl(u){toast(u)}, deviceInfo(){return "Browser preview"}, reload(){location.reload()},
+  listen(){ window._fakeListening=true }, stopListen(){ window._fakeListening=false },
+  speak(t){ setTimeout(()=>window.onSpeakDone&&onSpeakDone(), Math.min(3000,300+t.length*20)); return true },
+  stopSpeaking(){}, play(u){ setTimeout(()=>window.onSpeakDone&&onSpeakDone(),800) }, hasMic(){return true}, askMic(){}, quietBeeps(){}
 };
+window.fakeSay=t=>{ if(window._fakeListening){ window._fakeListening=false; onSpeechResult(t) } };
 
 /* ---------- settings storage ---------- */
 const DEF={showDate:true,h24:true,seconds:false,motion:true,blurOnMenus:true,saverMin:10,saverPreview:false,
@@ -271,9 +307,11 @@ const ICONS={
   moon:'<path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/>',
   home:'<path d="M3 11l9-7 9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>',
   gear:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
-  tv:'<rect x="2" y="5" width="20" height="13" rx="2"/><path d="M8 21h8"/>'
+  tv:'<rect x="2" y="5" width="20" height="13" rx="2"/><path d="M8 21h8"/>',
+  orb:'<circle cx="12" cy="12" r="4"/><path d="M12 2a10 10 0 0 1 10 10"/><path d="M12 22A10 10 0 0 1 2 12"/>'
 };
 const QUICK=[
+  {id:"jarvis",label:"Jarvis",ic:"orb",go:()=>openJarvis()},
   {id:"apps",label:"All apps",ic:"apps",go:()=>show("all")},
   {id:"wifi",label:"Wi-Fi",ic:"wifi",go:()=>TV.openWifiSettings()},
   {id:"saver",label:"Screensaver",ic:"moon",go:()=>startSaver()},
@@ -335,14 +373,18 @@ function show(v){
   if(v==="all")renderAll();
   if(v==="settings")renderSettings();
   if(v!=="hub")document.getElementById("hubframe").src="about:blank";
+  if(v!=="jarvis"&&JV.open)closeJarvis(true);
+  wakeLoop();
   setTimeout(()=>{const keep=lastFocus[v];focus(keep&&document.body.contains(keep)?keep:firstIn(v))},30);
 }
 const firstIn=v=>{const e=document.querySelector(`#${v} .f`);return e};
-window.onBack=()=>{if(saverOn){stopSaver();return}if(VIEW!=="home")show("home");else focus(firstIn("home"))};
+window.onBack=()=>{if(saverOn){stopSaver();return}if(VIEW==="jarvis"){closeJarvis();return}if(VIEW!=="home")show("home");else focus(firstIn("home"))};
+window.onJarvisKey=()=>{stopSaver();if(VIEW==="jarvis")jTap();else openJarvis()};
+window.onPauseTV=()=>{if(JV.open)closeJarvis(true);EAR.mode="off"};
 window.onHomePressed=()=>{stopSaver();show("home");focus(firstIn("home"))};
 window.onMenu=()=>{if(VIEW==="home"&&cur&&cur.dataset.pkg)TV.openAppInfo(cur.dataset.pkg)};
 window.onAppsChanged=()=>{loadApps();renderHome();if(VIEW==="all")renderAll()};
-window.onResumeTV=()=>{stopSaver();tick();pollHub()};
+window.onResumeTV=()=>{stopSaver();tick();pollHub();wakeLoop()};
 
 /* ---------- D-pad focus navigation ---------- */
 let cur=null;
@@ -389,6 +431,7 @@ document.addEventListener("keydown",e=>{
   wake();
   if(saverWasOn){saverWasOn=false;e.preventDefault();return}
   if(VIEW==="hub"&&e.key!=="Escape"&&e.key!=="Backspace")return;
+  if(VIEW==="jarvis"){ if(e.key==="Enter"||e.key===" "){jTap();e.preventDefault();return} if(e.key==="Escape"||e.key==="Backspace"||e.key==="GoBack"){closeJarvis();e.preventDefault();return} e.preventDefault();return }
   const k=e.key;
   if(k==="ArrowLeft")move("L");else if(k==="ArrowRight")move("R");
   else if(k==="ArrowUp")move("U");else if(k==="ArrowDown")move("D");
@@ -407,10 +450,10 @@ function wake(){idle=0;if(saverOn){stopSaver();saverWasOn=true}}
 function startSaver(){saverOn=true;document.body.classList.add("saving");document.getElementById("saver").classList.add("on");moveSaver()}
 function stopSaver(){if(!saverOn)return;saverOn=false;document.body.classList.remove("saving");document.getElementById("saver").classList.remove("on")}
 function moveSaver(){const b=document.querySelector("#saver .box");b.style.left=(5+Math.random()*45)+"%";b.style.bottom=(8+Math.random()*45)+"%"}
-setInterval(()=>{idle+=1;if(!saverOn&&S.saverMin>0&&idle>=S.saverMin*60&&VIEW!=="hub")startSaver();if(saverOn&&idle%30===0)moveSaver()},1000);
+setInterval(()=>{idle+=1;if(!saverOn&&S.saverMin>0&&idle>=S.saverMin*60&&VIEW!=="hub"&&VIEW!=="jarvis")startSaver();if(saverOn&&idle%30===0)moveSaver()},1000);
 
 /* ---------- settings screen ---------- */
-const NAVS=[["fav","Favourites"],["ui","Interface"],["motion","Motion"],["saver","Screensaver"],["wall","Wallpaper"],["hub","Home Hub"],["about","About"]];
+const NAVS=[["jarvis","Jarvis"],["fav","Favourites"],["ui","Interface"],["motion","Motion"],["saver","Screensaver"],["wall","Wallpaper"],["hub","Home Hub"],["about","About"]];
 let navSel="fav";
 function renderSettings(){
   document.getElementById("navs").innerHTML=NAVS.map(([k,l])=>`<div class="nav f ${k===navSel?"sel":""}" data-nav="${k}">${l}</div>`).join("");
@@ -435,18 +478,30 @@ function renderPanel(){
     const nm=S.wallpaper==="custom"?"Image link":S.wallpaper==="hub"?"From Home Hub PC":(SCENES[S.wallpaper]||SCENES.alpine).name;
     h=`<h2>WALLPAPER</h2>`+pick("wall","Scene",nm,"Alpine lake · Desert dusk · Night aurora · Green fjord · From Home Hub PC")+
       `<div class="d" style="font-size:18px;opacity:.6;margin:14px 6px">“From Home Hub PC” shows the picture you put in home-hub/data/wallpaper.jpg on your PC.</div>`;
+  }else if(navSel==="jarvis"){
+    h=`<h2>JARVIS</h2>`+pick("jAddr","Jarvis address",jBase()||"Not set","The Jarvis bridge on your PC (port 8781). Filled in from Home Hub if empty.")+
+      pick("jPin","PIN",S.jPin?"••••••":"Not set","Shown in the Jarvis bridge window on your PC")+
+      pick("jLang","Language you'll speak",S.jLang==="ar-KW"?"العربية":"English")+
+      tog("jWake","Hands-free: say “Jarvis”","Listens on the TV microphone while the home screen is open")+
+      `<div class="row f" data-act="jMic"><div><div class="t">Microphone permission</div><div class="d">${TV.hasMic&&TV.hasMic()?"Allowed ✓":"Not allowed yet — press OK"}</div></div><div class="v">›</div></div>`+
+      `<div class="row f" data-act="jTest"><div><div class="t">Test Jarvis</div><div class="d">${S.jInfo||"—"}</div></div><div class="v">›</div></div>`;
   }else if(navSel==="hub"){
     h=`<h2>HOME HUB</h2>`+pick("hubUrl","PC address",S.hubUrl||"Not set","e.g. http://192.168.3.20:8780 — shown in the Home Hub window on your PC")+
       `<div class="row f" data-act="hubTest"><div><div class="t">Test connection</div><div class="d">${hubInfo||"—"}</div></div><div class="v">›</div></div>`;
   }else{
-    h=`<h2>ABOUT</h2><div class="row"><div class="t">Glass TV</div><div class="v">1.1</div></div><div class="row"><div class="t">Device</div><div class="v">${TV.deviceInfo()}</div></div><div class="row"><div class="t">Apps</div><div class="v" style="font-size:18px">${TV.diag?TV.diag():""}</div></div>`+
+    h=`<h2>ABOUT</h2><div class="row"><div class="t">Glass TV</div><div class="v">1.2</div></div><div class="row"><div class="t">Device</div><div class="v">${TV.deviceInfo()}</div></div><div class="row"><div class="t">Apps</div><div class="v" style="font-size:18px">${TV.diag?TV.diag():""}</div></div>`+
       `<div class="row f" data-act="reload"><div class="t">Reload launcher</div><div class="v">›</div></div>`+
       `<div class="row f" data-act="reset"><div><div class="t">Restore Home</div><div class="d">Reset every setting to default</div></div><div class="v">›</div></div>`;
   }
   p.innerHTML=h;
 }
 const ACTIONS={
-  tog(el){S[el.dataset.key]=!S[el.dataset.key];save();el.querySelector(".sw").classList.toggle("on",S[el.dataset.key]);applyWall();tick()},
+  jAddr(el){const v=prompt("Jarvis address (from the Jarvis bridge window on your PC):",jBase()||"http://192.168.");if(v!==null){S.jAddr=v.trim();save();renderPanel()}},
+  jPin(el){const v=prompt("Jarvis PIN:",S.jPin||"");if(v!==null){S.jPin=v.trim();save();renderPanel()}},
+  jLang(el){S.jLang=S.jLang==="ar-KW"?"en-US":"ar-KW";save();renderPanel()},
+  jMic(){TV.askMic&&TV.askMic()},
+  async jTest(){try{const j=await jreq("/ping",null,6000);S.jInfo="Connected ✓ OpenClaw: "+j.openclaw;}catch(e){S.jInfo="Can't reach Jarvis: "+e.message}save();renderPanel();toast(S.jInfo)},
+  tog(el){S[el.dataset.key]=!S[el.dataset.key];save();wakeLoop();el.querySelector(".sw").classList.toggle("on",S[el.dataset.key]);applyWall();tick()},
   fav(el){const p=el.dataset.p,i=S.favs.indexOf(p);if(i>=0)S.favs.splice(i,1);else S.favs.push(p);save();el.classList.toggle("on",i<0);renderHome()},
   saverMin(el){const o=[0,2,5,10,15,30];S.saverMin=o[(o.indexOf(S.saverMin)+1)%o.length];save();el.querySelector(".v").textContent=(S.saverMin?S.saverMin+" min":"Never")+" ›"},
   saverNow(){startSaver()},
@@ -457,6 +512,109 @@ const ACTIONS={
   reload(){TV.reload()},
   reset(){if(confirm("Reset Glass TV settings?")){localStorage.removeItem("glasstv");TV.reload()}}
 };
+
+/* ---------- JARVIS on the TV ---------- */
+const JV={open:false,state:"idle",misses:0,partial:null,filler:false,queued:null,fillerT:null,endAfter:false};
+const EAR={mode:"off"};   // "off" | "wake" (listening for the word Jarvis) | "talk" (in a Jarvis conversation)
+const jLang=()=>S.jLang||"en-US";
+function jBase(){
+  let a=(S.jAddr||"").trim();
+  if(!a&&S.hubUrl){try{const u=new URL(S.hubUrl);a="http://"+u.hostname+":8781"}catch(e){}}
+  if(a&&!/^https?:\/\//.test(a))a="http://"+a;
+  return a.replace(/\/$/,"");
+}
+async function jreq(path,body,ms){
+  const base=jBase(); if(!base)throw new Error("Set the Jarvis address in Settings");
+  const ctl=new AbortController(),t=setTimeout(()=>ctl.abort(),ms||120000);
+  try{
+    const r=await fetch(base+path,{method:body?"POST":"GET",headers:{"Content-Type":"application/json","X-Pin":S.jPin||""},body:body?JSON.stringify(body):undefined,signal:ctl.signal});
+    const j=await r.json().catch(()=>({}));
+    if(!r.ok)throw new Error(j.error||("HTTP "+r.status));
+    return j;
+  }finally{clearTimeout(t)}
+}
+const JT={"en-US":{listening:"Listening…",thinking:"Thinking…",speaking:"Speaking…",greet:"Yes, sir?",bye:"Very good, sir.",filler:["One moment, sir.","On it.","Let me check, sir."],noPc:"I can't reach the PC, sir."},
+          "ar-KW":{listening:"أسمعك…",thinking:"أفكر…",speaking:"أتكلم…",greet:"آمرني طال عمرك؟",bye:"تحت أمرك.",filler:["لحظة طال عمرك.","ثواني بس."],noPc:"ما أقدر أوصل للكمبيوتر."}};
+const jt=()=>JT[jLang()]||JT["en-US"];
+function jState(st){JV.state=st;document.getElementById("jorb").className="jorb "+st;document.getElementById("jstatus").textContent=jt()[st]||""}
+function jAdd(cls,text){const d=document.createElement("div");d.className="jm "+cls+(cls==="ai"?" glass":"");d.dir="auto";d.textContent=text;const L=document.getElementById("jlog");L.appendChild(d);while(L.children.length>6)L.removeChild(L.firstChild);return d}
+function jSay(text,audio,thenClose){
+  if(JV.filler){JV.queued={text,audio,thenClose};return}
+  JV.endAfter=!!thenClose;jState("speaking");
+  if(audio){JV.pending=text;TV.play(jBase()+audio)}else if(!TV.speak(text,jLang()))setTimeout(onSpeakDone,300);
+}
+window.onPlayError=()=>{const t=JV.pending||"";JV.pending="";if(!TV.speak(t,jLang()))setTimeout(onSpeakDone,300)};
+window.onSpeakDone=()=>{
+  if(JV.filler){JV.filler=false;if(JV.queued){const q=JV.queued;JV.queued=null;jSay(q.text,q.audio,q.thenClose)}return}
+  if(!JV.open)return;
+  if(JV.endAfter){JV.endAfter=false;setTimeout(()=>closeJarvis(),500);return}
+  jListen();
+};
+function jListen(){if(!JV.open)return;jState("listening");JV.partial=null;EAR.mode="talk";TV.listen(jLang())}
+async function openJarvis(firstCommand){
+  if(JV.open)return;
+  stopSaver();EAR.mode="off";TV.stopListen&&TV.stopListen();
+  JV.open=true;JV.misses=0;document.getElementById("jlog").innerHTML="";
+  show("jarvis");JV.open=true;TV.quietBeeps&&TV.quietBeeps(true);jState("thinking");
+  if(!jBase()){jAdd("note","Set the Jarvis address and PIN in Settings → Jarvis.");jSay("Please set my address in settings, sir.",null,true);return}
+  if(firstCommand){jSend(firstCommand);return}
+  const today=new Date().toDateString();
+  if(S.jBrief!==today){
+    S.jBrief=today;save();jAdd("note",jLang()==="ar-KW"?"موجز الصباح…":"Morning briefing…");
+    try{const j=await jreq("/briefing",{lang:jLang(),session:"tv"},45000);if(!JV.open)return;jAdd("ai",j.text);jSay(j.text,j.audio);return}
+    catch(e){jAdd("note",e.message)}
+  }
+  jSay(jt().greet);
+}
+function closeJarvis(silent){
+  JV.open=false;JV.filler=false;JV.queued=null;clearTimeout(JV.fillerT);
+  TV.stopListen&&TV.stopListen();TV.stopSpeaking&&TV.stopSpeaking();TV.quietBeeps&&TV.quietBeeps(false);
+  EAR.mode="off";if(!silent&&VIEW==="jarvis")show("home");else setTimeout(wakeLoop,500);
+}
+function jTap(){ if(JV.state==="speaking"){TV.stopSpeaking();JV.filler=false;JV.queued=null;jListen()} else if(JV.state!=="thinking")jListen() }
+async function jSend(text){
+  jAdd("you",text);TV.stopListen&&TV.stopListen();jState("thinking");
+  if(/^(bye|goodbye|that's all|thats all|close|مع السلامة|باي|خلاص)$/i.test(text.replace(/[.!?؟،]/g,"").trim())){jSay(jt().bye,null,true);return}
+  clearTimeout(JV.fillerT);
+  JV.fillerT=setTimeout(()=>{if(JV.open&&JV.state==="thinking"){const f=jt().filler;JV.filler=true;if(!TV.speak(f[Math.floor(Math.random()*f.length)],jLang()))JV.filler=false}},3000);
+  try{const j=await jreq("/chat",{text,session:"tv",lang:jLang()});clearTimeout(JV.fillerT);if(!JV.open)return;jAdd("ai",j.reply);jSay(j.reply,j.audio)}
+  catch(e){clearTimeout(JV.fillerT);if(!JV.open)return;jAdd("note",e.message);jSay(jt().noPc)}
+}
+/* the microphone: one recognizer, used for both the wake word and conversations */
+const WAKE=/^\s*(hey\s+|ok\s+|hi\s+)?(jarvis|jarvez|travis|jervis|جارفس|جارفيس|جارڤس|يا جارفس)[\s,.!؟]*/i;
+function wakeLoop(){
+  const want=S.jWake&&VIEW==="home"&&!JV.open&&!saverOn;
+  document.getElementById("wakeDot").classList.toggle("on",!!want);
+  if(want&&EAR.mode!=="wake"){EAR.mode="wake";TV.listen(jLang())}
+  if(!want&&EAR.mode==="wake"){EAR.mode="off";TV.stopListen&&TV.stopListen()}
+}
+window.onSpeechReady=()=>{};
+window.onLevel=db=>{if(EAR.mode==="talk"&&JV.state==="listening"){document.querySelector("#jorb .core").style.transform="scale("+(1+Math.max(0,Math.min(10,db))/40)+")"}};
+window.onSpeechPartial=t=>{if(EAR.mode!=="talk")return;if(!JV.partial)JV.partial=jAdd("you",t);else JV.partial.textContent=t;JV.partial.style.opacity=.6};
+window.onSpeechResult=t=>{
+  if(JV.partial){JV.partial.remove();JV.partial=null}
+  document.querySelector("#jorb .core").style.transform="";
+  t=(t||"").trim();
+  if(EAR.mode==="wake"){
+    const m=t.match(WAKE);
+    if(m){const rest=t.slice(m[0].length).trim();EAR.mode="off";openJarvis(rest||null)}
+    else setTimeout(()=>{EAR.mode="off";wakeLoop()},150);
+    return;
+  }
+  if(!JV.open||EAR.mode!=="talk")return;
+  if(!t){jListen();return}
+  JV.misses=0;jSend(t);
+};
+window.onSpeechError=e=>{
+  if(JV.partial){JV.partial.remove();JV.partial=null}
+  if(EAR.mode==="wake"){EAR.mode="off";if(e==="no-permission"||e==="no-recognizer"){S.jWake=false;save();toast(e==="no-permission"?"Allow the microphone in Settings → Jarvis":"No speech recognition on this TV");wakeLoop();return}setTimeout(wakeLoop,e==="busy"?1200:e==="network"?3000:300);return}
+  if(!JV.open||JV.state!=="listening")return;
+  if(e==="silence"||e==="no-match"){if(++JV.misses>=2){jAdd("note",jLang()==="ar-KW"?"ما سمعت شي — قفلت":"No one there — closing");setTimeout(()=>closeJarvis(),1200);return}setTimeout(jListen,150);return}
+  if(e==="no-permission"){jAdd("note","Allow the microphone: Settings → Jarvis → Microphone permission");return}
+  if(e==="no-recognizer"){jAdd("note","This TV has no speech recognition (Google app / Speech Services needed).");return}
+  setTimeout(jListen,e==="busy"?1000:800);
+};
+window.onMicPermission=ok=>{toast(ok?"Microphone allowed ✓":"Microphone not allowed");if(navSel==="jarvis"&&VIEW==="settings")renderPanel();wakeLoop()};
 
 /* ---------- toast ---------- */
 let tt;function toast(m){const t=document.getElementById("toast");t.textContent=m;t.classList.add("on");clearTimeout(tt);tt=setTimeout(()=>t.classList.remove("on"),2600)}
