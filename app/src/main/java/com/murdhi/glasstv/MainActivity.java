@@ -200,6 +200,15 @@ public class MainActivity extends Activity {
                     }
                     break;
                 }
+                case "banner": {   // "Dad is home 👋": shows over any app (YouTube etc.)
+                    final String msg = v;
+                    runOnUiThread(() -> {
+                        android.widget.Toast.makeText(this, msg, android.widget.Toast.LENGTH_LONG).show();
+                        if (web != null) web.evaluateJavascript("window.onTvCommand&&onTvCommand(" +
+                                org.json.JSONObject.quote(c.toString()) + ")", null);
+                    });
+                    break;
+                }
                 default:   // home, back: bring Glass TV forward and let the page handle it
                     startActivity(new Intent(this, MainActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK
                             | Intent.FLAG_ACTIVITY_REORDER_TO_FRONT));
