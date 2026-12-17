@@ -561,6 +561,10 @@ window.onResumeTV=()=>{stopSaver();tick();pollHub();wakeLoop();
 
 /* ---------- D-pad focus navigation ---------- */
 let cur=null;
+// watchdog: an iframe or a vanished tile must never swallow the remote
+setInterval(()=>{const ae=document.activeElement;if(ae&&ae.tagName==="IFRAME"&&VIEW!=="hub")ae.blur();
+  if(typeof saverWasOn!=="undefined"&&saverWasOn&&!saverOn)saverWasOn=false;
+  if(VIEW!=="jarvis"&&(!cur||!document.body.contains(cur)||cur.offsetParent===null)){const f=firstIn(VIEW);if(f)focus(f)}},1500);
 function focus(el){
   if(!el)return;
   if(cur)cur.classList.remove("focus");
@@ -606,6 +610,8 @@ document.addEventListener("keydown",e=>{
   if(VIEW==="hub"&&e.key!=="Escape"&&e.key!=="Backspace")return;
   if(VIEW==="jarvis"){ if(e.key==="Enter"||e.key===" "){jTap();e.preventDefault();return} if(e.key==="Escape"||e.key==="Backspace"||e.key==="GoBack"){closeJarvis();e.preventDefault();return} e.preventDefault();return }
   const k=e.key;
+  // lost selection (hidden/removed tile): grab the first thing on screen instead of doing nothing
+  if(!cur||!document.body.contains(cur)||cur.offsetParent===null){const f=firstIn(VIEW);if(f){focus(f);e.preventDefault();return}}
   if(k==="ArrowLeft")move("L");else if(k==="ArrowRight")move("R");
   else if(k==="ArrowUp")move("U");else if(k==="ArrowDown")move("D");
   else if(k==="Enter"||k===" ")activate(cur);

@@ -423,6 +423,7 @@ public class MainActivity extends Activity {
     // Some TV WebViews don't turn the remote's OK button into Enter. Do it ourselves.
     @Override public boolean dispatchKeyEvent(KeyEvent e) {
         int k = e.getKeyCode();
+        if (web != null && !web.hasFocus()) web.requestFocus();   // keys must always reach Glass TV
         if (k == KeyEvent.KEYCODE_DPAD_CENTER || k == KeyEvent.KEYCODE_BUTTON_A) {
             KeyEvent enter = new KeyEvent(e.getDownTime(), e.getEventTime(), e.getAction(),
                     KeyEvent.KEYCODE_ENTER, e.getRepeatCount(), e.getMetaState());
