@@ -85,8 +85,11 @@ public class MainActivity extends Activity {
         web.setBackgroundColor(0xFF0B1A20);
         WebSettings s = web.getSettings();
         // lay the page out at 1920x1080 and scale it to the TV, whatever the TV's pixel density is
-        s.setUseWideViewPort(true);
-        s.setLoadWithOverviewMode(true);
+        s.setUseWideViewPort(false);
+        s.setLoadWithOverviewMode(false);
+        // lay the page out at exactly 1920 CSS px wide on any TV (1080p, 4K, odd densities)
+        { int w = Math.max(getResources().getDisplayMetrics().widthPixels, getResources().getDisplayMetrics().heightPixels);
+          web.setInitialScale(Math.max(1, Math.round(w * 100f / 1920f))); }
         s.setTextZoom(100);
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
