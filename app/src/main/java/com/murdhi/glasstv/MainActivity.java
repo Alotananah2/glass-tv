@@ -125,6 +125,11 @@ public class MainActivity extends Activity {
         else registerReceiver(pkgReceiver, f);
     }
 
+    @Override public void onWindowFocusChanged(boolean has) {
+        super.onWindowFocusChanged(has);
+        if (has && web != null) { web.requestFocus(); js("window.onResumeTV && window.onResumeTV()"); }
+    }
+
     @Override protected void onResume() {
         super.onResume();
         if (web != null) { web.requestFocus(); js("window.onResumeTV && window.onResumeTV()"); }
@@ -315,7 +320,7 @@ public class MainActivity extends Activity {
             js("window.onSpeechError && onSpeechError('no-permission')");
             return;
         }
-        if (!SpeechRecognizer.isRecognitionAvailable(this) || recFallback) {
+        if (!SpeechRecognizer.isRecognitionAvailable(this) || recFallback || !remoteBase.isEmpty()) {
             if (!remoteBase.isEmpty()) { recordToJarvis(lang); return; }
             js("window.onSpeechError && onSpeechError('no-recognizer')");
             return;
@@ -547,6 +552,12 @@ public class MainActivity extends Activity {
         }
         @JavascriptInterface public void openUrl(String url) {
             open(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+        }
+        @JavascriptInterface public void openHomeSettings() {
+            String[] acts = {Settings.ACTION_HOME_SETTINGS, "android.settings.MANAGE_DEFAULT_APPS_SETTINGS", Settings.ACTION_SETTINGS};
+            for (String a : acts) {
+                try { startActivity(new Intent(a).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)); return; } catch (Exception ignored) {}
+            }
         }
         @JavascriptInterface public void saveState(String json) {
             getSharedPreferences("glasstv", MODE_PRIVATE).edit().putString("state", json).apply();

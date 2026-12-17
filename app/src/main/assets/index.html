@@ -556,7 +556,8 @@ window.onPauseTV=()=>{if(JV.open)closeJarvis(true);EAR.mode="off"};
 window.onHomePressed=()=>{stopSaver();show("home");focus(firstIn("home"))};
 window.onMenu=()=>{if(VIEW==="home"&&cur&&cur.dataset.pkg)TV.openAppInfo(cur.dataset.pkg)};
 window.onAppsChanged=()=>{loadApps();renderHome();if(VIEW==="all")renderAll()};
-window.onResumeTV=()=>{stopSaver();tick();pollHub();wakeLoop()};
+window.onResumeTV=()=>{stopSaver();tick();pollHub();wakeLoop();
+  setTimeout(()=>{const keep=lastFocus[VIEW];focus(keep&&document.body.contains(keep)?keep:firstIn(VIEW))},150)};
 
 /* ---------- D-pad focus navigation ---------- */
 let cur=null;
@@ -664,6 +665,7 @@ function renderPanel(){
     h=`<h2>ABOUT</h2><div class="row"><div class="t">Glass TV</div><div class="v">1.2</div></div><div class="row"><div class="t">Device</div><div class="v">${TV.deviceInfo()}</div></div><div class="row"><div class="t">Apps</div><div class="v" style="font-size:18px">${TV.diag?TV.diag():""}</div></div>`+
       `<div class="row f" data-act="reload"><div class="t">Reload launcher</div><div class="v">›</div></div>`+
       `<div class="row f" data-act="rerunSetup"><div><div class="t">Run setup again</div><div class="d">Language, wallpaper, apps, Jarvis, microphone…</div></div><div class="v">›</div></div>`+
+      `<div class="row f" data-act="homeApp"><div><div class="t">Make Glass TV the home screen</div><div class="d">Opens the TV's Home app setting — pick Glass TV</div></div><div class="v">›</div></div>`+
       `<div class="row f" data-act="reset"><div><div class="t">Restore Home</div><div class="d">Reset every setting to default</div></div><div class="v">›</div></div>`;
   }
   p.innerHTML=h;
@@ -686,6 +688,7 @@ const ACTIONS={
   hubUrl(el){const v=prompt("Home Hub address (from the window on your PC):",S.hubUrl||"http://192.168.3.");if(v!==null){S.hubUrl=v.trim();save();pollHub().then(renderPanel)}},
   async hubTest(){await pollHub();renderPanel();toast(hubInfo?"Connected: "+hubInfo:"Can't reach the Home Hub")},
   reload(){TV.reload()},
+  homeApp(){try{Android.openHomeSettings()}catch(e){}},
   reset(){if(confirm("Reset Glass TV settings?")){localStorage.removeItem("glasstv");TV.reload()}}
 };
 
