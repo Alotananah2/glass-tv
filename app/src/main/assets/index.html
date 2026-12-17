@@ -223,8 +223,8 @@
   #toast.on{opacity:1;transform:translateX(-50%)}
 </style>
 <script>/* always show the full 1920x1080 screen, on any TV or browser */
-(function(){var a=window.Android||window.A;if(!a){function fit(){var k=Math.min(innerWidth/1920,innerHeight/1080);document.documentElement.style.zoom=(k>0.98&&k<1.02)?"":k}fit();addEventListener("resize",fit)}})();</script>
-<style>html{box-sizing:border-box;padding:2.5vh 2.5vw}</style>
+(function(){function fit(){var k=Math.min(innerWidth/1920,innerHeight/1080);document.documentElement.style.zoom=(k>0.98&&k<1.02)?"":k}fit();addEventListener("resize",fit);setTimeout(fit,300)})();</script>
+<style>html{box-sizing:border-box;padding:24px 40px}</style>
 </head>
 <body class="motion">
 <div id="wall"></div>
