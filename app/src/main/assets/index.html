@@ -225,6 +225,16 @@
 <script>/* always show the full 1920x1080 screen, on any TV or browser */
 (function(){function fit(){var k=Math.min(innerWidth/1920,innerHeight/1080);document.documentElement.style.zoom=(k>0.98&&k<1.02)?"":k}fit();addEventListener("resize",fit);setTimeout(fit,300)})();</script>
 <style>html{box-sizing:border-box;padding:24px 40px}</style>
+<style>
+body.lite .glass,body.lite .tile,body.lite .qb,body.lite .sbox,body.lite .card{backdrop-filter:none!important;-webkit-backdrop-filter:none!important;background-color:rgba(20,32,44,.72)!important}
+body.lite .ent{animation:none!important}
+body.lite .tile.focus,body.lite .qb.focus{animation:none!important}
+body.lite .tile::before{display:none}
+body.lite #orbs{display:none}
+body.lite #wall{animation:none!important;filter:none!important}
+body.lite .view.on{animation:none!important}
+body.lite *{will-change:auto}
+</style>
 </head>
 <body class="motion">
 <div id="wall"></div>
@@ -329,8 +339,8 @@ window.fakeSay=t=>{BMIC.stop(); if(window._fakeListening){ window._fakeListening
 const DEF={clockStyle:"super",fx:true,showDate:true,h24:true,seconds:false,motion:true,blurOnMenus:true,saverMin:10,saverPreview:false,
   wallpaper:"alpine",customWall:"",hubUrl:"",favs:[],accent:"#7fe3ff"};
 let S={...DEF};
-try{S={...DEF,...JSON.parse(localStorage.getItem("glasstv")||"{}")}}catch(e){}
-const save=()=>{try{localStorage.setItem("glasstv",JSON.stringify(S))}catch(e){}};
+try{let raw=localStorage.getItem("glasstv");if(!raw&&window.Android&&Android.loadState)raw=Android.loadState();S={...DEF,...JSON.parse(raw||"{}")}}catch(e){}
+const save=()=>{const j=JSON.stringify(S);try{localStorage.setItem("glasstv",j)}catch(e){}try{window.Android&&Android.saveState&&Android.saveState(j)}catch(e){}};
 
 /* ---------- wallpaper: drawn in code, no internet needed ---------- */
 const SCENES={
@@ -455,7 +465,7 @@ function renderHome(){
     let why="";try{why=TV.diag?TV.diag():""}catch(e){}
     row.innerHTML=`<div class="glass" style="padding:22px 34px;border-radius:26px;font-size:24px;text-align:center;max-width:1200px">No apps found yet<div style="font-size:18px;opacity:.75;margin-top:8px">${why}${appsError?" · "+appsError:""}</div></div>`;
   }else row.innerHTML=S.favs.map(p=>tileHTML(app(p))).join("");
-  [...row.children].forEach((t,i)=>{t.classList.add("ent");t.style.setProperty("--i",i)});
+  if(!window._entDone){[...row.children].forEach((t,i)=>{t.classList.add("ent");t.style.setProperty("--i",i)});window._entDone=1}
   setTimeout(fillPics,50);
   document.getElementById("quick").innerHTML=QUICK.filter(q=>!(q.id==="jarvis"&&S.micMode==="off")).map((q,i)=>`<div class="qb glass f ent" style="--i:${i+6}" data-q="${q.id}"><svg viewBox="0 0 24 24">${ICONS[q.ic]}</svg>${q.label}</div>`).join("");
 }
@@ -496,7 +506,7 @@ function tick(){
   document.getElementById("sdate").textContent=ds;
 }
 function applyFx(){
-  const on=!!S.fx;document.body.classList.toggle("fx",on);
+  const on=!!S.fx;document.body.classList.toggle("fx",on);document.body.classList.toggle("lite",!!S.lite);
   const o=document.getElementById("orbs");
   if(on&&!o.children.length){let h="";const r=Math.random;for(let i=0;i<16;i++){
     const sz=40+r()*160;h+=`<i style="left:${r()*100}%;top:${r()*100}%;width:${sz}px;height:${sz}px;--t:${14+r()*18}s;--x:${(r()-.5)*500}px;--y:${(r()-.5)*400}px;--o:${(.15+r()*.35).toFixed(2)};animation-delay:-${(r()*20).toFixed(1)}s"></i>`}o.innerHTML=h}
@@ -630,7 +640,7 @@ function renderPanel(){
     h=`<h2>FAVOURITES ON THE HOME SCREEN</h2><div class="d" style="font-size:18px;opacity:.6;margin-bottom:18px">Press OK to add or remove. Order follows the order you pick them.</div><div class="favgrid">`+
       APPS.map(a=>{const p=PIC[a.pkg]||"";return `<div class="fav f ${S.favs.includes(a.pkg)?"on":""}" data-act="fav" data-p="${a.pkg}">${p[0]==="I"?`<img src="${p.slice(1)}">`:`<div class="ph sm">${(a.label||"?")[0]}</div>`}<span>${a.label}</span><span class="star">★</span></div>`}).join("")+`</div>`;
   }else if(navSel==="ui"){
-    h=`<h2>INTERFACE</h2>`+pick("clockStyle","Clock style",({super:"SuperSans",wide:"Super Wide",thin:"Thin"})[S.clockStyle||"super"],"SuperSans = huge bold rolling digits")+tog("fx","Hella animations","Rolling digits, shine, glow, floating lights, bouncy tiles")+tog("showDate","Show date","Above the clock")+tog("h24","24-hour time")+tog("seconds","Show seconds")+tog("blurOnMenus","Blur wallpaper behind menus");
+    h=`<h2>INTERFACE</h2>`+pick("clockStyle","Clock style",({super:"SuperSans",wide:"Super Wide",thin:"Thin"})[S.clockStyle||"super"],"SuperSans = huge bold rolling digits")+tog("lite","Fast mode","Turns off heavy blur and effects so the TV stays smooth")+tog("fx","Hella animations","Rolling digits, shine, glow, floating lights, bouncy tiles")+tog("showDate","Show date","Above the clock")+tog("h24","24-hour time")+tog("seconds","Show seconds")+tog("blurOnMenus","Blur wallpaper behind menus");
   }else if(navSel==="motion"){
     h=`<h2>MOTION</h2>`+tog("motion","Moving wallpaper","Slow drift, like a live photo");
   }else if(navSel==="saver"){
@@ -880,6 +890,7 @@ let tt;function toast(m){const t=document.getElementById("toast");t.textContent=
 window.toast=toast;
 
 /* ---------- start ---------- */
+if(S.lite===undefined)S.lite=!!window.Android;document.body.classList.toggle("lite",!!S.lite);
 applyFx();applyWall();loadApps();renderHome();tick();
 setInterval(tick,1000);pollHub();setInterval(pollHub,30000);
 setTimeout(()=>{if(!S.setupDone)openSetup();else focus(firstIn("home"))},60);

@@ -239,7 +239,73 @@ public class MainActivity extends Activity {
         am.dispatchMediaKeyEvent(new android.view.KeyEvent(android.view.KeyEvent.ACTION_UP, code));
     }
 
+    private boolean recFallback = false;
+    private String lastLang = "en-US";
+    private volatile boolean recording = false;
+
+    /** Records until you stop talking, then the Jarvis bridge (Groq Whisper) turns it into text. */
+    private void recordToJarvis(final String lang) {
+        if (recording) return;
+        recording = true;
+        new Thread(() -> {
+            final int sr = 16000;
+            android.media.AudioRecord ar = null;
+            ByteArrayOutputStream pcm = new ByteArrayOutputStream();
+            try {
+                int min = android.media.AudioRecord.getMinBufferSize(sr, android.media.AudioFormat.CHANNEL_IN_MONO, android.media.AudioFormat.ENCODING_PCM_16BIT);
+                ar = new android.media.AudioRecord(android.media.MediaRecorder.AudioSource.VOICE_RECOGNITION, sr,
+                        android.media.AudioFormat.CHANNEL_IN_MONO, android.media.AudioFormat.ENCODING_PCM_16BIT, Math.max(min, sr));
+                ar.startRecording();
+                js("window.onSpeechReady && onSpeechReady()");
+                short[] buf = new short[320];
+                double noise = 300; int heardMs = 0, quietMs = 0, total = 0;
+                while (recording && total < 12000) {
+                    int n = ar.read(buf, 0, buf.length);
+                    if (n <= 0) continue;
+                    double sum = 0;
+                    byte[] b = new byte[n * 2];
+                    for (int i = 0; i < n; i++) { sum += (double) buf[i] * buf[i]; b[2*i] = (byte) buf[i]; b[2*i+1] = (byte) (buf[i] >> 8); }
+                    pcm.write(b, 0, b.length);
+                    double rms = Math.sqrt(sum / n);
+                    total += 20;
+                    js("window.onLevel && onLevel(" + Math.min(10, rms / 300) + ")");
+                    if (total < 300) { noise = Math.max(noise, rms); continue; }
+                    if (rms > Math.max(noise * 2.5, 500)) { heardMs += 20; quietMs = 0; } else quietMs += 20;
+                    if (heardMs > 300 && quietMs > 1200) break;
+                    if (heardMs == 0 && total > 6000) break;
+                }
+            } catch (Exception e) {
+                js("window.onSpeechError && onSpeechError('no-mic')");
+                recording = false; return;
+            } finally { if (ar != null) try { ar.stop(); ar.release(); } catch (Exception ignored) {} }
+            recording = false;
+            byte[] data = pcm.toByteArray();
+            ByteArrayOutputStream wav = new ByteArrayOutputStream();
+            try {
+                java.nio.ByteBuffer h = java.nio.ByteBuffer.allocate(44).order(java.nio.ByteOrder.LITTLE_ENDIAN);
+                h.put("RIFF".getBytes()).putInt(36 + data.length).put("WAVEfmt ".getBytes()).putInt(16).putShort((short) 1).putShort((short) 1)
+                 .putInt(sr).putInt(sr * 2).putShort((short) 2).putShort((short) 16).put("data".getBytes()).putInt(data.length);
+                wav.write(h.array()); wav.write(data);
+                JSONObject body = new JSONObject().put("audio", Base64.encodeToString(wav.toByteArray(), Base64.NO_WRAP))
+                        .put("lang", lang).put("session", "glasstv").put("only_text", true);
+                java.net.HttpURLConnection c = (java.net.HttpURLConnection) new java.net.URL(remoteBase + "/hear").openConnection();
+                c.setRequestMethod("POST"); c.setDoOutput(true); c.setConnectTimeout(5000); c.setReadTimeout(30000);
+                c.setRequestProperty("Content-Type", "application/json"); c.setRequestProperty("X-Pin", remotePin);
+                c.getOutputStream().write(body.toString().getBytes("UTF-8"));
+                java.io.InputStream in = c.getInputStream();
+                ByteArrayOutputStream out = new ByteArrayOutputStream(); byte[] tmp = new byte[4096]; int k;
+                while ((k = in.read(tmp)) > 0) out.write(tmp, 0, k);
+                String heard = new JSONObject(out.toString("UTF-8")).optString("heard", "");
+                if (heard.isEmpty()) js("window.onSpeechError && onSpeechError('no-match')");
+                else js("window.onSpeechResult && onSpeechResult(" + q(heard) + ")");
+            } catch (Exception e) {
+                js("window.onSpeechError && onSpeechError('network')");
+            }
+        }).start();
+    }
+
     private void stopListening() {
+        recording = false;
         if (recognizer != null) try { recognizer.cancel(); } catch (Exception ignored) {}
     }
 
@@ -249,7 +315,8 @@ public class MainActivity extends Activity {
             js("window.onSpeechError && onSpeechError('no-permission')");
             return;
         }
-        if (!SpeechRecognizer.isRecognitionAvailable(this)) {
+        if (!SpeechRecognizer.isRecognitionAvailable(this) || recFallback) {
+            if (!remoteBase.isEmpty()) { recordToJarvis(lang); return; }
             js("window.onSpeechError && onSpeechError('no-recognizer')");
             return;
         }
@@ -266,6 +333,9 @@ public class MainActivity extends Activity {
                             : (e == SpeechRecognizer.ERROR_NETWORK || e == SpeechRecognizer.ERROR_NETWORK_TIMEOUT) ? "network"
                             : e == SpeechRecognizer.ERROR_RECOGNIZER_BUSY ? "busy" : e == SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS ? "no-permission"
                             : e == SpeechRecognizer.ERROR_CLIENT ? "client" : "error-" + e;
+                    if ((n.equals("client") || n.equals("network") || n.startsWith("error-")) && !remoteBase.isEmpty()) {
+                        recFallback = true; recordToJarvis(lastLang); return;   // TV's recognizer is broken: use Jarvis
+                    }
                     js("window.onSpeechError && onSpeechError(" + q(n) + ")");
                 }
                 @Override public void onResults(Bundle r) {
@@ -279,6 +349,7 @@ public class MainActivity extends Activity {
                 @Override public void onEvent(int t, Bundle p) {}
             });
         }
+        lastLang = lang;
         Intent i = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
         i.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
         i.putExtra(RecognizerIntent.EXTRA_LANGUAGE, lang);
@@ -476,6 +547,12 @@ public class MainActivity extends Activity {
         }
         @JavascriptInterface public void openUrl(String url) {
             open(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+        }
+        @JavascriptInterface public void saveState(String json) {
+            getSharedPreferences("glasstv", MODE_PRIVATE).edit().putString("state", json).apply();
+        }
+        @JavascriptInterface public String loadState() {
+            return getSharedPreferences("glasstv", MODE_PRIVATE).getString("state", "");
         }
         @JavascriptInterface public void setJarvis(String base, String pin) {
             remoteBase = base == null ? "" : base.replaceAll("/$", "");
